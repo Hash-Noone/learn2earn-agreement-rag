@@ -349,6 +349,23 @@ def test_answer_cache_is_scoped_to_document_filter(client, monkeypatch):
     assert calls == 2
 
 
+def test_cached_legacy_cash_guidance_is_independent_of_question_spacing(client, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+
+    async def fake_post(url, **kwargs):
+        return httpx.Response(
+            200,
+            request=httpx.Request("POST", url),
+            json={"candidates": [{"finishReason": "STOP", "content": {"parts": [{"text": "See the terms. [1]"}]}}]},
+        )
+
+    monkeypatch.setattr(app.state.http, "post", fake_post)
+    first = client.post("/api/ask", json={"question": "What does Legacy  Cash mean?"}).json()
+    repeat = client.post("/api/ask", json={"question": "What does Legacy Cash mean?"}).json()
+    assert "2×" in first["policy"]
+    assert repeat == {**first, "cached": True}
+
+
 def test_answer_cache_evicts_least_recently_used():
     cache = AnswerCache(2)
     first, second, third = (("first", "all"), ("second", "all"), ("third", "all"))

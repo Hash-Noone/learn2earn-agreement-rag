@@ -266,7 +266,8 @@ async def ask(body: Question, request: Request, response: Response):
         )
     response.headers.update(headers)
     cache = request.app.state.answer_cache
-    cache_key = (" ".join(body.question.lower().split()).rstrip(" .?!…;:,"), body.document)
+    normalized_question = " ".join(body.question.lower().split()).rstrip(" .?!…;:,")
+    cache_key = (normalized_question, body.document)
     cached = cache.get(cache_key)
     if cached is not None:
         return {**cached, "cached": True}
@@ -282,8 +283,8 @@ async def ask(body: Question, request: Request, response: Response):
 
     answer = await generate(request.app.state.http, body.question, passages)
     policy = None
-    is_repayment_question = REPAYMENT_TERMS.search(body.question) or (
-        CALCULATION_TERMS.search(body.question) and MONEY_TERMS.search(body.question)
+    is_repayment_question = REPAYMENT_TERMS.search(normalized_question) or (
+        CALCULATION_TERMS.search(normalized_question) and MONEY_TERMS.search(normalized_question)
     )
     if answer != ABSTENTION and is_repayment_question:
         policy = f"{REPAYMENT_RULE} {RULE_CONTEXT}"
