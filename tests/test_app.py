@@ -1,0 +1,204 @@
+from pathlib import Path
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from app import app
+from retrieval import Index, chunk_page
+
+
+@pytest.fixture(scope="module")
+def index():
+    return Index(Path(__file__).resolve().parents[1] / "data")
+
+
+@pytest.fixture
+def client(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+def test_chunks_overlap_and_keep_every_word():
+    assert chunk_page("  one two\nthree four five six ", size=4, overlap=2) == [
+        "one two three four",
+        "three four five six",
+    ]
+    assert chunk_page("  ") == []
+
+
+def test_retrieval_covers_every_pdf_page_and_filters(index):
+    assert index.pages == {"agreement": 61, "addendum": 6, "summary": 6}
+    assert len({(p.document.id, p.page) for p in index.passages}) == 73
+    question = "When does the Legacy Cash Stipend end?"
+    matches = index.search(question, document="addendum")
+    assert all(p.document.id == "addendum" for p in matches)
+    assert any(p.page == 3 and "February 1, 2027" in p.text for p in matches[:4])
+    assert index.search("xyzzynonexistent") == []
+
+
+@pytest.mark.parametrize("question", ["Can I work while studying?", "Can I have a job while in university?"])
+def test_work_and_study_queries_retrieve_the_external_commitment_clause(index, question):
+    matches = index.search(question, limit=4)
+    assert any(
+        passage.document.id == "agreement"
+        and passage.page == 8
+        and "Learner Support shall only be available to a Learner who has no commitment other than the Programme"
+        in passage.text
+        and "any employment, engagement or other work (whether paid or unpaid)" in passage.text
+        for passage in matches
+    )
+
+
+def test_repayment_start_query_retrieves_default_installment_date(index):
+    matches = index.search("When does repayment start if I leave or find paid work?", limit=4)
+    assert any(
+        passage.document.id == "agreement"
+        and "3.4.3" in passage.text
+        and "equal monthly instalments" in passage.text
+        and "first day of the month following the expiry" in passage.text
+        for passage in matches
+    )
+
+
+@pytest.mark.parametrize("term", ["work-placement", "work‑placement"])
+def test_hyphenated_work_placement_retrieves_six_month_commitment(index, term):
+    matches = index.search(f"Will Learn2Earn find me a {term}?", limit=4)
+    assert matches == index.search("Will Learn2Earn find me a work placement?", limit=4)
+    assert any(
+        passage.document.id == "agreement"
+        and "2.24.3.2 Subject to" in passage.text
+        and "suitable paid Work Placement" in passage.text
+        and "within six (6) months" in passage.text
+        for passage in matches
+    )
+
+
+def test_addendum_eligibility_context_includes_execution_and_approval(index):
+    matches = index.search(
+        "Who qualifies for the Existing Learner Addendum? Is starting on December 1, 2026 sufficient on its own?"
+    )
+    assert any(
+        passage.document.id == "addendum"
+        and "1.1 This Addendum" in passage.text
+        and "executes this Addendum" in passage.text
+        and "1.3 Satisfaction" in passage.text
+        and "written approval" in passage.text
+        for passage in matches
+    )
+
+
+def test_home_and_sources(client):
+    home = client.get("/").text
+    assert "crossorigin=\"use-credentials\"" in home
+    assert 'for="modular-support stipend-months"' in home
+    assert client.get("/static/manifest.webmanifest").json()["name"] == "Learn2Earn Agreement Assistant"
+    assert client.get("/api/health").json() == {"status": "ok", "documents": 3}
+    documents = client.get("/api/documents").json()
+    assert {doc["id"] for doc in documents} == {"agreement", "addendum", "summary"}
+    for document in documents:
+        response = client.get(document["url"])
+        assert response.headers["content-type"] == "application/pdf"
+        assert response.content.startswith(b"%PDF-")
+    assert client.get("/documents/unknown").status_code == 404
+
+
+def test_ask_without_key_shows_excerpts_and_distinguishes_stipend_rule(client):
+    response = client.post(
+        "/api/ask",
+        json={"question": "How is the Legacy Cash Stipend counted in my repayment balance?", "document": "addendum"},
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["mode"] == "extractive"
+    assert "2×" in data["policy"]
+    assert "₦100,000 → ₦200,000" in data["policy"]
+    assert "do not explicitly specify" in data["policy"]
+    assert data["sources"]
+    for source in data["sources"]:
+        assert source["document"] == "addendum"
+        assert source["snippet"]
+        assert f'[{source["id"]}]' in data["answer"]
+        assert source["url"] == f'/documents/addendum#page={source["page"]}'
+
+
+def test_ask_validation_and_unknown_question(client):
+    assert client.post("/api/ask", json={"question": "   "}).status_code == 422
+    assert client.post("/api/ask", json={"question": " \t\n "}).json() == client.post(
+        "/api/ask", json={"question": ""}
+    ).json()
+    assert client.post("/api/ask", json={"question": "What are the fees?", "document": "other"}).status_code == 422
+    data = client.post("/api/ask", json={"question": "xyzzynonexistent"}).json()
+    assert data["mode"] == "no_match"
+    assert data["sources"] == []
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "What formula does this tool use for Legacy Cash payments?",
+        "How does the tool calculate the amount paid back?",
+        "How does the tool calculate the amount of the payment?",
+        "What multiplier is used for approved support?",
+        "How much will I owe if I receive ₦100,000?",
+        "How are monthly instalments calculated?",
+        "How is each monthly installment calculated?",
+        "How does the app calculate the amount that must be repaid?",
+    ],
+)
+def test_calculation_questions_show_the_app_repayment_rule(client, question):
+    response = client.post("/api/ask", json={"question": question})
+    assert response.status_code == 200
+    data = response.json()
+    assert "2× the amount of support actually received" in data["policy"]
+    assert "₦100,000 → ₦200,000" in data["policy"]
+
+
+def test_calculating_the_work_placement_deadline_does_not_show_repayment_policy(client):
+    response = client.post("/api/ask", json={"question": "How is the work placement deadline calculated?"})
+    assert response.status_code == 200
+    assert response.json()["sources"]
+    assert response.json()["policy"] is None
+
+
+@pytest.mark.parametrize(
+    ("status_code", "answer", "mode", "cited"),
+    [
+        (200, "The stipend ends on February 1, 2027. [1]", "generated", [1]),
+        (200, "The stipend ends on February 1, 2027. [1, 2]", "generated", [1, 2]),
+        (200, "The supplied documents do not provide enough information to answer this question.", "generated", []),
+        (200, "The stipend never ends.", "extractive", []),
+        (200, "Unsupported citation. [1, 99]", "extractive", []),
+        (429, "", "extractive", []),
+    ],
+)
+def test_gemini_or_fallback(client, monkeypatch, status_code, answer, mode, cited):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+
+    async def fake_post(url, *, headers, json):
+        assert url.endswith(":generateContent")
+        assert headers["x-goog-api-key"] == "test-key"
+        instruction = json["systemInstruction"]["parts"][0]["text"]
+        assert "2×" in instruction and "including the Legacy Cash Stipend" in instruction
+        assert "do not repeat it verbatim" in instruction
+        assert "state the 2× rule explicitly" in instruction
+        return httpx.Response(
+            status_code,
+            request=httpx.Request("POST", url),
+            json={"candidates": [{"finishReason": "STOP", "content": {"parts": [{"text": answer}]}}]},
+        )
+
+    monkeypatch.setattr(app.state.http, "post", fake_post)
+    data = client.post(
+        "/api/ask", json={"question": "When does the Legacy Cash Stipend end?", "document": "addendum"}
+    ).json()
+    assert data["mode"] == mode
+    assert all(s["document"] == "addendum" for s in data["sources"])
+    if mode == "generated":
+        assert [s["id"] for s in data["sources"]] == cited
+        assert data["answer"] == answer.replace("[1, 2]", "[1] [2]")
+        if cited:
+            assert "2×" in data["policy"]
+        else:
+            assert data["policy"] is None
