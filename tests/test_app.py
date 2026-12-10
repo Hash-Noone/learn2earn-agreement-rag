@@ -92,6 +92,8 @@ def test_addendum_eligibility_context_includes_execution_and_approval(index):
 def test_home_and_sources(client):
     home = client.get("/").text
     assert "crossorigin=\"use-credentials\"" in home
+    assert 'id="theme-toggle"' in home
+    assert client.get("/static/theme.js").status_code == 200
     assert 'for="modular-support stipend-months"' in home
     manifest = client.get("/static/manifest.webmanifest").json()
     assert manifest["name"] == "Learn2Earn Agreement Assistant"
