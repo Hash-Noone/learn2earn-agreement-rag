@@ -22,8 +22,13 @@ DOCUMENTS = (
 STOP_WORDS = set(
     "a an and any are as at be been by can could do does for from had has have how i if "
     "in into is it may me my of on or our should so than that the their them then there "
-    "these they this to up us was we were what when where which who will with would you your".split()
+    "these they this to up us was we were what when where which while who will with would you your".split()
 )
+QUERY_SYNONYMS = (
+    frozenset(("work", "job", "employment", "engagement")),
+    frozenset(("study", "studying", "education", "educational", "school", "university", "enrolment")),
+)
+PLACEMENT_TERM = re.compile(r"\bwork placements?\b", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -72,15 +77,20 @@ class Index:
         }
 
     def search(self, question: str, document: str = "all", limit: int = 9) -> list[Passage]:
-        query = set(tokenize(question))
+        query = dict.fromkeys(tokenize(question), 1.0)
+        expansion_terms = set(tokenize(PLACEMENT_TERM.sub("", question)))
+        for synonyms in QUERY_SYNONYMS:
+            if synonyms & expansion_terms:
+                for word in synonyms:
+                    query.setdefault(word, 0.5)
         ranked = []
         for passage, counts, length in zip(self.passages, self.counts, self.lengths):
             if document != "all" and document != passage.document.id:
                 continue
             norm = 1.5 * (0.25 + 0.75 * length / self.average_length)
             score = sum(
-                self.weights[word] * (counts[word] * 2.5) / (counts[word] + norm)
-                for word in sorted(query & counts.keys())
+                query[word] * self.weights[word] * (counts[word] * 2.5) / (counts[word] + norm)
+                for word in sorted(query.keys() & counts.keys())
             )
             if score:
                 ranked.append((score, passage))

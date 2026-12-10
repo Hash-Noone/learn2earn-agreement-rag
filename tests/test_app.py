@@ -38,6 +38,19 @@ def test_retrieval_covers_every_pdf_page_and_filters(index):
     assert index.search("xyzzynonexistent") == []
 
 
+@pytest.mark.parametrize("question", ["Can I work while studying?", "Can I have a job while in university?"])
+def test_work_and_study_queries_retrieve_the_external_commitment_clause(index, question):
+    matches = index.search(question, limit=4)
+    assert any(
+        passage.document.id == "agreement"
+        and passage.page == 8
+        and "Learner Support shall only be available to a Learner who has no commitment other than the Programme"
+        in passage.text
+        and "any employment, engagement or other work (whether paid or unpaid)" in passage.text
+        for passage in matches
+    )
+
+
 def test_home_and_sources(client):
     home = client.get("/").text
     assert "crossorigin=\"use-credentials\"" in home
