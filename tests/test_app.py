@@ -75,6 +75,20 @@ def test_hyphenated_work_placement_retrieves_six_month_commitment(index, term):
     )
 
 
+def test_addendum_eligibility_context_includes_execution_and_approval(index):
+    matches = index.search(
+        "Who qualifies for the Existing Learner Addendum? Is starting on December 1, 2026 sufficient on its own?"
+    )
+    assert any(
+        passage.document.id == "addendum"
+        and "1.1 This Addendum" in passage.text
+        and "executes this Addendum" in passage.text
+        and "1.3 Satisfaction" in passage.text
+        and "written approval" in passage.text
+        for passage in matches
+    )
+
+
 def test_home_and_sources(client):
     home = client.get("/").text
     assert "crossorigin=\"use-credentials\"" in home

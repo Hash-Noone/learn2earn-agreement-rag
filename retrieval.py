@@ -30,6 +30,7 @@ QUERY_SYNONYMS = (
     frozenset(("repayment", "repay", "repaid", "instalment", "installment")),
 )
 PLACEMENT_TERM = re.compile(r"\bwork[\s\-\u2010-\u2015]+placements?\b", re.IGNORECASE)
+CLAUSE_START = re.compile(r"^\s*(?:\d+(?:\.\d+)+\.?|\d+\.)(?=\s)")
 
 
 @dataclass(frozen=True)
@@ -48,11 +49,21 @@ def tokenize(text: str) -> list[str]:
 
 
 def chunk_page(text: str, size: int = 135, overlap: int = 35) -> list[str]:
-    words = text.replace("\u200b", "").replace("\u00ad", "").split()
+    words = []
+    clause_starts = []
+    for line in text.replace("\u200b", "").replace("\u00ad", "").splitlines():
+        if CLAUSE_START.match(line):
+            clause_starts.append(len(words))
+        words.extend(line.split())
     chunks = []
     for start in range(0, len(words), size - overlap):
-        chunks.append(" ".join(words[start : start + size]))
-        if start + size >= len(words):
+        end = min(start + size, len(words))
+        if end not in clause_starts and any(start <= boundary < end for boundary in clause_starts):
+            next_boundary = next((boundary for boundary in clause_starts if boundary > end), len(words))
+            if next_boundary - end <= overlap:
+                end = next_boundary
+        chunks.append(" ".join(words[start:end]))
+        if end >= len(words):
             break
     return chunks
 
