@@ -32,7 +32,12 @@ QUERY_SYNONYMS = (
 PLACEMENT_TERM = re.compile(r"\bwork[\s\-\u2010-\u2015]+placements?\b", re.IGNORECASE)
 CLAUSE_START = re.compile(r"^\s*(?:\d+(?:\.\d+)+\.?|\d+\.)(?=\s)")
 SUPPORT_DURATION_TERMS = frozenset(("long", "duration", "period", "month", "timeframe"))
-SUPPORT_DURATION_TEXT = re.compile(r"\bsupport (?:duration\b|period\s*\(|items and periods\b)", re.IGNORECASE)
+SUPPORT_DURATION_TEXT = re.compile(
+    r"\bsupport duration\b|\bschedule 3 learner support and repayment balance\b"
+    r"|\btransition into the internship phase\b.*\bsupport\b"
+    r"|\bexisting learners in the july cohort will not have completed\b",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
@@ -111,7 +116,7 @@ class Index:
                 for word in sorted(query.keys() & counts.keys())
             )
             if support_duration and SUPPORT_DURATION_TEXT.search(passage.text):
-                score += 5
+                score += 10
             if score:
                 ranked.append((score, passage))
         ranked.sort(key=lambda item: item[0], reverse=True)
