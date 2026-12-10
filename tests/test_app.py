@@ -250,6 +250,15 @@ def test_home_and_sources(client):
     assert '<option value="njfp">NJFP — ₦0 counted</option>' in home
     assert 'aria-describedby="unpaid-note"' in home
     assert 'href="mailto:ikpeosas@gmail.com?subject=Learn2Earn%20Assistant%20%E2%80%93%20change%20request&amp;body=Page%20or%20section%3A%0D%0A%0D%0AWhat%20should%20change%3F%0D%0A">Request a change</a>' in home
+    assert 'aria-label="Contact and social links"' in home
+    assert "WhatsApp +234 903 202 2318" in home
+    for url in (
+        "https://wa.me/2349032022318",
+        "https://github.com/Hash-Noone",
+        "https://www.linkedin.com/in/osas-ikpe/",
+        "mailto:ikpeosas@gmail.com",
+    ):
+        assert f'href="{url}" target="_blank" rel="noopener"' in home
     manifest = client.get("/static/manifest.webmanifest").json()
     assert manifest["name"] == "Learn2Earn Agreement Assistant"
     assert manifest["theme_color"] == "#ffffff"
