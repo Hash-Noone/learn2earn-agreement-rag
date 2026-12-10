@@ -87,8 +87,8 @@ button:disabled { opacity: .6; cursor: progress; }
 .resource .eyebrow { margin-bottom: 5px; }
 .resource p:not(.eyebrow) { margin-top: 8px; }
 .resource:first-child { background: var(--wash); }
-.estimator { margin-top: 14px; padding-top: 13px; border-top: 1px solid var(--line); }
-.estimator h3 { font-size: .96rem; }
+.estimator, .support-duration { margin-top: 14px; padding-top: 13px; border-top: 1px solid var(--line); }
+.estimator h3, .support-duration h3 { font-size: .96rem; }
 .estimator label { display: block; margin: 9px 0 3px; font-size: .82rem; font-weight: 650; }
 .estimator input { width: 100%; padding: 5px 8px; border: 1px solid var(--control); border-radius: 8px; color: var(--ink); background: var(--paper); font: inherit; }
 .estimator output { display: block; margin-top: 8px; color: var(--blue-strong); font-size: 1.2rem; font-weight: 750; }

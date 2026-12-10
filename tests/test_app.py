@@ -89,12 +89,28 @@ def test_addendum_eligibility_context_includes_execution_and_approval(index):
     )
 
 
+@pytest.mark.parametrize(
+    "question",
+    ["How long can I collect modular support?", "For how many months is modular learner support available?"],
+)
+def test_modular_support_duration_retrieves_the_approved_period_and_cohort_rules(index, question):
+    matches = index.search(question, limit=4)
+    summary = " ".join(p.text for p in matches if p.document.id == "summary" and p.page == 2)
+    agreement = " ".join(p.text for p in matches if p.document.id == "agreement" and p.page == 48)
+    addendum = " ".join(p.text for p in matches if p.document.id == "addendum" and p.page == 4)
+    assert "does not specify a universal end date" in summary
+    assert "SUPPORT PERIOD (one- time, monthly or annually)" in agreement
+    assert "support items and periods approved and recorded in Schedule 3" in addendum
+    assert "shall cease to be entitled" in addendum
+    assert "may transition from the Legacy Cash Stipend to modular" in addendum
+
+
 def test_home_and_sources(client):
     home = client.get("/").text
     assert "crossorigin=\"use-credentials\"" in home
     assert 'id="theme-toggle"' in home
     assert client.get("/static/theme.js").status_code == 200
-    assert 'for="modular-support stipend-months"' in home
+    assert 'for="modular-support modular-months stipend-months"' in home
     manifest = client.get("/static/manifest.webmanifest").json()
     assert manifest["name"] == "Learn2Earn Agreement Assistant"
     assert manifest["theme_color"] == "#ffffff"

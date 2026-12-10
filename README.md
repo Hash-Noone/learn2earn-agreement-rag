@@ -1,6 +1,6 @@
 # Learn2Earn Agreement Assistant
 
-Ask about the Learner Enrolment Agreement, Existing Learner Addendum, and Summary of Terms. Open any citation to read the matched excerpt or jump to the corresponding PDF page. The existing learner checklist highlights important clauses from all three documents. The balance estimator combines modular support received and paid stipend months at 2×, before any payments, credits or waivers.
+Ask about the Learner Enrolment Agreement, Existing Learner Addendum, and Summary of Terms. Open any citation to read the matched excerpt or jump to the corresponding PDF page. The existing learner checklist highlights important clauses from all three documents. The balance estimator combines monthly modular support times months received with paid stipend months, then applies 2× before any payments, credits or waivers.
 
 ## Run locally
 

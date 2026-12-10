@@ -100,6 +100,7 @@ for (const button of starterButtons) {
 }
 
 const modularSupport = document.querySelector("#modular-support");
+const modularMonths = document.querySelector("#modular-months");
 const stipendMonths = document.querySelector("#stipend-months");
 const estimate = document.querySelector("#estimate");
 const naira = new Intl.NumberFormat("en-NG", {
@@ -109,15 +110,16 @@ const naira = new Intl.NumberFormat("en-NG", {
 });
 
 function updateEstimate() {
-  if (!modularSupport.validity.valid || !stipendMonths.validity.valid) {
+  if (![modularSupport, modularMonths, stipendMonths].every(input => input.validity.valid)) {
     estimate.value = "Enter a valid amount and whole months.";
     return;
   }
-  const modularKobo = Math.round(Number(modularSupport.value) * 100);
+  const modularKobo = Math.round(Number(modularSupport.value) * 100) * Number(modularMonths.value);
   const stipendKobo = Number(stipendMonths.value) * 10_000_000;
   estimate.value = naira.format((modularKobo + stipendKobo) * 2 / 100);
 }
 
 modularSupport.addEventListener("input", updateEstimate);
+modularMonths.addEventListener("input", updateEstimate);
 stipendMonths.addEventListener("input", updateEstimate);
 updateEstimate();

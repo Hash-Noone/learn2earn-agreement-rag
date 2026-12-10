@@ -51,6 +51,7 @@
           <div class="chips">
             <button type="button">What does the Addendum change for existing learners?</button>
             <button type="button">How is the Legacy Cash Stipend counted in my repayment balance?</button>
+            <button type="button">How long can I collect modular support?</button>
             <button type="button">When does repayment start if I leave or find paid work?</button>
             <button type="button">What happens if my Work Placement is terminated?</button>
           </div>
@@ -72,12 +73,20 @@
           <div class="estimator" aria-labelledby="estimate-title">
             <h3 id="estimate-title">Estimate your starting balance</h3>
             <p class="fine-print">Enter support already received. The two options cannot be received at the same time.</p>
-            <label for="modular-support">Modular support received (₦)</label>
+            <label for="modular-support">Monthly modular support received (₦)</label>
             <input id="modular-support" type="number" inputmode="decimal" min="0" max="9999999999" step="0.01" placeholder="0">
+            <label for="modular-months">Months of modular support received</label>
+            <input id="modular-months" type="number" inputmode="numeric" min="0" max="999" step="1" placeholder="0">
+            <p class="fine-print">For one-off or varying support, enter the total received and use 1 month.</p>
             <label for="stipend-months">Stipend months paid (₦100,000 each)</label>
             <input id="stipend-months" type="number" inputmode="numeric" min="0" max="999" step="1" placeholder="0">
-            <output id="estimate" for="modular-support stipend-months" aria-live="polite">₦0</output>
+            <output id="estimate" for="modular-support modular-months stipend-months" aria-live="polite">₦0</output>
             <p class="fine-print">Before repayments, credits and waivers. This is not the amount currently due.</p>
+          </div>
+          <div class="support-duration">
+            <h3>How long can I collect modular support?</h3>
+            <p class="fine-print">There is no fixed duration for everyone. Your approved items and periods are recorded in Schedule 3, which lists one-time, monthly, or annual support. <a href="/documents/agreement#page=48">Agreement p. 48</a> · <a href="/documents/summary#page=2">Summary p. 2</a></p>
+            <p class="fine-print">Eligible July 2026 cohort learners may switch from the stipend from 1 February 2027. First Cohort learners who move into internship stop receiving either option. <a href="/documents/addendum#page=4">Addendum p. 4, §§3.4–3.8</a></p>
           </div>
         </section>
         <section class="panel resource" aria-labelledby="documents-title">
