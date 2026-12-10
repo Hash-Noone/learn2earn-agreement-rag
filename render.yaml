@@ -5,5 +5,7 @@ services:
     plan: free
     healthCheckPath: /api/health
     envVars:
+      - key: CLIENT_IP_HEADERS
+        value: cf-connecting-ip
       - key: GEMINI_API_KEY
         sync: false

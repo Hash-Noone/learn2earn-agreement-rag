@@ -17,19 +17,23 @@ def index():
 
 
 @pytest.fixture
-def client(monkeypatch):
+def client(monkeypatch, request):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("DAILY_QUESTION_LIMIT", raising=False)
     monkeypatch.delenv("ANSWER_CACHE_SIZE", raising=False)
     monkeypatch.delenv("TRUSTED_PROXY_HOPS", raising=False)
-    with TestClient(app) as test_client:
+    monkeypatch.delenv("CLIENT_IP_HEADERS", raising=False)
+    if hasattr(request, "param"):
+        monkeypatch.setenv("CLIENT_IP_HEADERS", request.param)
+    with TestClient(app, client=("127.0.0.1", 50000)) as test_client:
         yield test_client
 
 
+@pytest.mark.parametrize("client", [""], indirect=True)
 def test_daily_question_quota_is_per_ip_and_resets_at_midnight_lagos(client, monkeypatch):
     now = datetime(2026, 12, 10, 22, 59, 59, tzinfo=timezone.utc)
     monkeypatch.setattr(app.state.question_quota, "clock", lambda: now)
-    ip = {"X-Forwarded-For": "203.0.113.7, 192.0.2.1"}
+    ip = {"X-Forwarded-For": "203.0.113.7, 192.0.2.1", "CF-Connecting-IP": "203.0.113.7"}
     question = {"question": "When does the stipend end?"}
     status = client.get("/api/ask/quota", headers=ip)
     assert status.status_code == 204
@@ -42,7 +46,9 @@ def test_daily_question_quota_is_per_ip_and_resets_at_midnight_lagos(client, mon
         assert accepted.status_code == 200
         assert accepted.headers["X-Questions-Remaining"] == remaining
     rejected = client.post(
-        "/api/ask", headers={"X-Forwarded-For": "203.0.113.8, 192.0.2.1"}, json=question
+        "/api/ask",
+        headers={"X-Forwarded-For": "203.0.113.8, 192.0.2.1", "CF-Connecting-IP": "203.0.113.8"},
+        json=question,
     )
     assert rejected.status_code == 429
     assert rejected.headers["Retry-After"] == "1"
@@ -57,6 +63,53 @@ def test_daily_question_quota_is_per_ip_and_resets_at_midnight_lagos(client, mon
     now += timedelta(seconds=1)
     assert client.get("/api/ask/quota", headers=ip).headers["X-Questions-Remaining"] == "2"
     assert client.post("/api/ask", headers=ip, json=question).headers["X-Questions-Remaining"] == "1"
+
+
+@pytest.mark.parametrize("client", ["cf-connecting-ip"], indirect=True)
+def test_render_visitor_ips_have_separate_quotas_behind_the_same_proxy(client):
+    first = {
+        "CF-Connecting-IP": "203.0.113.7", "True-Client-IP": "192.0.2.4",
+        "X-Forwarded-For": "192.0.2.1",
+    }
+    second = {**first, "CF-Connecting-IP": "203.0.113.8"}
+    question = {"question": "When does the stipend end?"}
+    assert client.post("/api/ask", headers=first, json=question).headers["X-Questions-Remaining"] == "1"
+    assert client.get("/api/ask/quota", headers=second).headers["X-Questions-Remaining"] == "2"
+    assert client.post("/api/ask", headers=second, json=question).headers["X-Questions-Remaining"] == "1"
+    assert client.post("/api/ask", headers=first, json=question).headers["X-Questions-Remaining"] == "0"
+    assert client.post("/api/ask", headers=first, json=question).status_code == 429
+    assert client.get("/api/ask/quota", headers=second).headers["X-Questions-Remaining"] == "1"
+
+
+@pytest.mark.parametrize("client", ["cf-connecting-ip,true-client-ip"], indirect=True)
+@pytest.mark.parametrize(
+    ("headers", "fallback"),
+    [
+        ({"CF-Connecting-IP": "invalid", "True-Client-IP": "2001:db8::1", "X-Forwarded-For": "192.0.2.1"},
+         {"True-Client-IP": "2001:0db8::1"}),
+        ({"CF-Connecting-IP": "invalid", "True-Client-IP": "not an IP", "X-Forwarded-For": "192.0.2.1"},
+         {"X-Forwarded-For": "192.0.2.1"}),
+        ({"CF-Connecting-IP": "192.0.2.1, 192.0.2.2", "X-Forwarded-For": "invalid"}, {}),
+    ],
+)
+def test_invalid_visitor_ip_headers_fall_back_in_order(client, headers, fallback):
+    question = {"question": "When does the stipend end?"}
+    assert client.post("/api/ask", headers=headers, json=question).status_code == 200
+    assert client.get("/api/ask/quota", headers=fallback).headers["X-Questions-Remaining"] == "1"
+
+
+def test_default_quota_ignores_unconfigured_visitor_ip_headers(client):
+    question = {"question": "When does the stipend end?"}
+    for octet, expected in ((7, "1"), (8, "0")):
+        headers = {"CF-Connecting-IP": f"203.0.113.{octet}", "True-Client-IP": f"192.0.2.{octet}"}
+        response = client.post("/api/ask", headers=headers, json=question)
+        assert response.status_code == 200
+        assert response.headers["X-Questions-Remaining"] == expected
+    assert client.post(
+        "/api/ask",
+        headers={"CF-Connecting-IP": "203.0.113.9", "True-Client-IP": "192.0.2.9"},
+        json=question,
+    ).status_code == 429
 
 
 def test_question_quota_falls_back_to_peer_when_proxy_chain_is_short(client, monkeypatch):

@@ -17,7 +17,8 @@ Open [localhost:8080](http://localhost:8080). For generated answers, supply `GEM
 
 1. Push this repository to GitHub and create a **Blueprint** in Render from that repo. The checked-in `render.yaml` declares a free Docker service and its health check.
 2. Set `GEMINI_API_KEY` in the Blueprint setup if you want generation. To deploy without a key, skip that secret or create a free **Docker Web Service** from the same repository and leave the variable unset.
-3. After the deploy, open the Render service URL and ask a question. Free instances can take time to wake after inactivity.
+3. Set `CLIENT_IP_HEADERS=cf-connecting-ip` on public Render services created manually or already running outside the Blueprint. The Blueprint sets this automatically.
+4. After the deploy, open the Render service URL and ask a question. Free instances can take time to wake after inactivity.
 
 The same `Dockerfile` works locally with `docker build -t learn2earn .` and `docker run --rm -p 8080:8080 learn2earn`. Set the container environment from a secure source to enable generation. The server serves the API and static UI on the same port and honors `PORT`.
 
@@ -29,7 +30,9 @@ The app applies the requester-supplied rule that the starting repayment balance 
 
 Question submissions are limited to two per client IP per day and reset at midnight Lagos time. Set the positive integer `DAILY_QUESTION_LIMIT` to change the limit. The quota is held in memory by the server process, so a restart resets it; people sharing an IP share the quota. The estimator has no question limit.
 
-Set `TRUSTED_PROXY_HOPS` to the number of trusted proxies appending addresses to `X-Forwarded-For`. The default is `1` for Render; use `0` when serving directly without a trusted proxy.
+The app does not trust any dedicated visitor IP headers by default. Public Render ingress requires `CLIENT_IP_HEADERS=cf-connecting-ip` so each visitor has a separate quota. For other deployments, the setting accepts a comma-separated list in priority order. Only list headers set or sanitized by trusted ingress. Leave it empty if traffic can bypass Cloudflare (including via Render’s private network) and these headers are not otherwise protected.
+
+If no configured header supplies a valid IP, `TRUSTED_PROXY_HOPS` selects an entry from the right of `X-Forwarded-For` (default: `1`). Set it to your trusted proxy count, or set it to `0` along with an empty `CLIENT_IP_HEADERS` when serving directly. The app falls back to the peer IP when there is no valid forwarded address.
 
 Gemini answers and document abstentions are cached in memory by normalized question and document filter. The cache keeps the 256 most recently used answers by default; set `ANSWER_CACHE_SIZE` to change its capacity or use `0` to disable it. Extractive fallbacks aren’t cached. Cache hits still count toward the question limit.
 
