@@ -1,5 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from shutil import which
+from subprocess import run
 
 import httpx
 import pytest
@@ -152,6 +154,38 @@ def test_modular_support_duration_retrieves_the_approved_period_and_cohort_rules
     assert "support items and periods approved and recorded in Schedule 3" in addendum
     assert "shall cease to be entitled" in addendum
     assert "may transition from the Legacy Cash Stipend to modular" in addendum
+
+
+def test_estimator_counts_one_month_of_modular_support_when_months_are_blank():
+    node = which("node")
+    if not node:
+        pytest.skip("Node.js is required to run the estimator script")
+    script = r"""
+    const assert = require('node:assert/strict');
+    const fs = require('node:fs');
+    const vm = require('node:vm');
+    const fields = new Map();
+    const field = (id) => {
+      if (!fields.has(id)) {
+        fields.set(id, {value: '', validity: {valid: true}, querySelectorAll: () => [], addEventListener() {}});
+      }
+      return fields.get(id);
+    };
+    const context = {document: {querySelector: field}, fetch: () => new Promise(() => {})};
+    vm.runInNewContext(fs.readFileSync(process.argv[1], 'utf8'), context);
+    field('#modular-support').value = '25000.50';
+    context.updateEstimate();
+    assert.equal(field('#estimate').value, '₦50,001');
+    assert.match(field('#estimate-breakdown').textContent, /₦25,000\.5 \(1 month\)/);
+    field('#modular-months').value = '0';
+    context.updateEstimate();
+    assert.equal(field('#estimate').value, '₦0');
+    """
+    result = run(
+        [node, "-e", script, str(Path(__file__).resolve().parents[1] / "static" / "chat.js")],
+        capture_output=True, text=True, check=False,
+    )
+    assert result.returncode == 0, result.stderr
 
 
 def test_home_and_sources(client):

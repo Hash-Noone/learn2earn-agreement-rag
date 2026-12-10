@@ -178,9 +178,12 @@ function updateEstimate() {
     ? 0
     : Math.max(0, Math.min(currentMonth, lastStipendMonth) - firstMonth + 1);
   const paidMonths = Math.max(0, scheduledMonths - Number(unpaidMonths.value));
-  const modularKobo = Math.round(Number(modularSupport.value) * 100) * Number(modularMonths.value);
+  const monthlyKobo = Math.round(Number(modularSupport.value) * 100);
+  const months = Number(modularMonths.value || (monthlyKobo > 0 ? 1 : 0));
+  const modularKobo = monthlyKobo * months;
   const stipendKobo = paidMonths * 10_000_000;
-  estimateBreakdown.textContent = `Modular support: ${naira.format(modularKobo / 100)}. Stipend: ${naira.format(stipendKobo / 100)} (${paidMonths} of ${scheduledMonths} months counted as paid).`;
+  const modularPeriod = monthlyKobo > 0 ? ` (${months} ${months === 1 ? "month" : "months"})` : "";
+  estimateBreakdown.textContent = `Modular support: ${naira.format(modularKobo / 100)}${modularPeriod}. Stipend: ${naira.format(stipendKobo / 100)} (${paidMonths} of ${scheduledMonths} months counted as paid).`;
   estimate.value = naira.format((modularKobo + stipendKobo) * 2 / 100);
 }
 
