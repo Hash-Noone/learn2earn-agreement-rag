@@ -105,7 +105,9 @@ button:disabled { opacity: .6; cursor: progress; }
 .guide summary { font-weight: 700; color: var(--blue-strong); }
 .guide ul { margin: 9px 0; padding-inline-start: 23px; }
 .guide li + li { margin-top: 7px; }
-.footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 24px; padding-block: 20px; color: var(--muted); font-size: .83rem; }
+.footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 24px; padding-block: 20px; color: var(--muted); font-size: .83rem; }
+.change-request { display: inline-flex; align-items: center; min-height: 44px; padding: 6px 12px; border-radius: 8px; color: var(--on-blue); background: var(--blue); font-weight: 700; text-decoration: none; }
+.change-request:hover { text-decoration: underline; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 760px) {
   .workspace { grid-template-columns: minmax(0, 1fr); }
