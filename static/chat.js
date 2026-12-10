@@ -85,9 +85,15 @@ async function ask(text) {
   }
 }
 
+form.noValidate = true;
+question.addEventListener("input", () => question.setCustomValidity(""));
 form.addEventListener("submit", event => {
   event.preventDefault();
-  ask(question.value.trim());
+  question.value = question.value.trim();
+  question.setCustomValidity(question.value && question.value.length < question.minLength
+    ? "Enter at least 3 characters."
+    : "");
+  if (question.reportValidity()) ask(question.value);
 });
 for (const button of starterButtons) {
   button.addEventListener("click", () => ask(button.textContent));

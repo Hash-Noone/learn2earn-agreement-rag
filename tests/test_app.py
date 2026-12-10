@@ -125,6 +125,9 @@ def test_ask_without_key_shows_excerpts_and_distinguishes_stipend_rule(client):
 
 def test_ask_validation_and_unknown_question(client):
     assert client.post("/api/ask", json={"question": "   "}).status_code == 422
+    assert client.post("/api/ask", json={"question": " \t\n "}).json() == client.post(
+        "/api/ask", json={"question": ""}
+    ).json()
     assert client.post("/api/ask", json={"question": "What are the fees?", "document": "other"}).status_code == 422
     data = client.post("/api/ask", json={"question": "xyzzynonexistent"}).json()
     assert data["mode"] == "no_match"
