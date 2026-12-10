@@ -29,7 +29,7 @@ QUERY_SYNONYMS = (
     frozenset(("study", "studying", "education", "educational", "school", "university", "enrolment")),
     frozenset(("repayment", "repay", "repaid", "instalment", "installment")),
 )
-PLACEMENT_TERM = re.compile(r"\bwork placements?\b", re.IGNORECASE)
+PLACEMENT_TERM = re.compile(r"\bwork[\s\-\u2010-\u2015]+placements?\b", re.IGNORECASE)
 
 
 @dataclass(frozen=True)

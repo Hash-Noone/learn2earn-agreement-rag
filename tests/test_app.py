@@ -62,6 +62,19 @@ def test_repayment_start_query_retrieves_default_installment_date(index):
     )
 
 
+@pytest.mark.parametrize("term", ["work-placement", "work‑placement"])
+def test_hyphenated_work_placement_retrieves_six_month_commitment(index, term):
+    matches = index.search(f"Will Learn2Earn find me a {term}?", limit=4)
+    assert matches == index.search("Will Learn2Earn find me a work placement?", limit=4)
+    assert any(
+        passage.document.id == "agreement"
+        and "2.24.3.2 Subject to" in passage.text
+        and "suitable paid Work Placement" in passage.text
+        and "within six (6) months" in passage.text
+        for passage in matches
+    )
+
+
 def test_home_and_sources(client):
     home = client.get("/").text
     assert "crossorigin=\"use-credentials\"" in home
