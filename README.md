@@ -29,7 +29,9 @@ The app applies the requester-supplied rule that the starting repayment balance 
 
 Question submissions are limited to two per client IP per day and reset at midnight Lagos time. Set the positive integer `DAILY_QUESTION_LIMIT` to change the limit. The quota is held in memory by the server process, so a restart resets it; people sharing an IP share the quota. The estimator has no question limit.
 
-Set `TRUSTED_PROXY_HOPS` to the number of trusted proxies appending addresses to `X-Forwarded-For`. The default is `1` for Render; use `0` when serving directly without a trusted proxy.
+On public Render ingress, the app prefers Cloudflare's `CF-Connecting-IP` over `True-Client-IP` and `X-Forwarded-For`. Configure the first two by setting the comma-separated `CLIENT_IP_HEADERS` in priority order (default: `cf-connecting-ip,true-client-ip`). Only list headers set or sanitized by trusted ingress. Set it to an empty string if traffic can bypass Cloudflare (including via Render’s private network) and these headers are not otherwise protected.
+
+If no configured header supplies a valid IP, `TRUSTED_PROXY_HOPS` selects an entry from the right of `X-Forwarded-For` (default: `1`). Set it to your trusted proxy count, or set it to `0` along with an empty `CLIENT_IP_HEADERS` when serving directly. The app falls back to the peer IP when there is no valid forwarded address.
 
 Gemini answers and document abstentions are cached in memory by normalized question and document filter. The cache keeps the 256 most recently used answers by default; set `ANSWER_CACHE_SIZE` to change its capacity or use `0` to disable it. Extractive fallbacks aren’t cached. Cache hits still count toward the question limit.
 

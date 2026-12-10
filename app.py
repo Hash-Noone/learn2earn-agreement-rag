@@ -5,6 +5,7 @@ import re
 from collections import OrderedDict
 from contextlib import asynccontextmanager
 from datetime import datetime, time, timedelta
+from ipaddress import ip_address
 from math import ceil
 from pathlib import Path
 from threading import Lock
@@ -24,6 +25,7 @@ MODEL = "gemini-3.5-flash-lite"
 LOGGER = logging.getLogger(__name__)
 DAILY_QUESTION_LIMIT = 2
 ANSWER_CACHE_SIZE = 256
+CLIENT_IP_HEADERS = "cf-connecting-ip,true-client-ip"
 LAGOS = ZoneInfo("Africa/Lagos")
 REPAYMENT_RULE = (
     "App repayment rule: the starting balance is 2× the amount of support actually received, "
@@ -101,12 +103,28 @@ class DailyQuestionQuota:
             return allowed, headers
 
 
+def valid_ip(value: str) -> str | None:
+    if "%" in value:
+        return None
+    try:
+        return str(ip_address(value.strip()))
+    except ValueError:
+        return None
+
+
 def client_ip(request: Request) -> str:
+    for header in request.app.state.client_ip_headers:
+        values = request.headers.getlist(header)
+        if len(values) == 1 and (client := valid_ip(values[0])):
+            return client
+
     hops = request.app.state.trusted_proxy_hops
     forwarded = ",".join(request.headers.getlist("x-forwarded-for")).split(",")
-    if 0 < hops <= len(forwarded) and (client := forwarded[-hops].strip()):
+    if 0 < hops <= len(forwarded) and (client := valid_ip(forwarded[-hops])):
         return client
-    return request.client.host if request.client else "unknown"
+    if request.client and (client := valid_ip(request.client.host)):
+        return client
+    return "unknown"
 
 
 class AnswerCache:
@@ -132,6 +150,10 @@ class AnswerCache:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    app.state.client_ip_headers = tuple(
+        header for value in os.environ.get("CLIENT_IP_HEADERS", CLIENT_IP_HEADERS).split(",")
+        if (header := value.strip().lower())
+    )
     hops = int(os.environ.get("TRUSTED_PROXY_HOPS", "1"))
     if hops < 0:
         raise ValueError("TRUSTED_PROXY_HOPS must not be negative")
