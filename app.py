@@ -28,13 +28,13 @@ RULE_CONTEXT = (
     "its multiplier. Confirm against your signed terms before relying on the figure."
 )
 REPAYMENT_TERMS = re.compile(
-    r"\b(?:repay\w*|balance\w*|stipend\w*|ow(?:e[ds]?|ing)|debt\w*|support costs?|financial support"
+    r"\b(?:repa(?:y\w*|id)|balance\w*|stipend\w*|ow(?:e[ds]?|ing)|debt\w*|support costs?|financial support"
     r"|legacy cash|2x)\b|\b2×",
     re.IGNORECASE,
 )
 CALCULATION_TERMS = re.compile(r"\b(?:formula\w*|calculat\w*|multiplier\w*)\b", re.IGNORECASE)
 MONEY_TERMS = re.compile(
-    r"\b(?:support|costs?|naira|payments?|pa(?:id|y(?:s|ing)?) back)\b|₦",
+    r"\b(?:support|costs?|naira|payments?|install?ments?|pa(?:id|y(?:s|ing)?) back)\b|₦",
     re.IGNORECASE,
 )
 CITATION = re.compile(r"\[(\d+)\]")

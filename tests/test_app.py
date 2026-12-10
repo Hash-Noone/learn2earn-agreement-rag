@@ -142,6 +142,9 @@ def test_ask_validation_and_unknown_question(client):
         "How does the tool calculate the amount of the payment?",
         "What multiplier is used for approved support?",
         "How much will I owe if I receive ₦100,000?",
+        "How are monthly instalments calculated?",
+        "How is each monthly installment calculated?",
+        "How does the app calculate the amount that must be repaid?",
     ],
 )
 def test_calculation_questions_show_the_app_repayment_rule(client, question):
