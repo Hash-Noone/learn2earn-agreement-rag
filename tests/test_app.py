@@ -19,6 +19,7 @@ def client(monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("DAILY_QUESTION_LIMIT", raising=False)
     monkeypatch.delenv("ANSWER_CACHE_SIZE", raising=False)
+    monkeypatch.delenv("TRUSTED_PROXY_HOPS", raising=False)
     with TestClient(app) as test_client:
         yield test_client
 
@@ -39,14 +40,14 @@ def test_daily_question_quota_is_per_ip_and_resets_at_midnight_lagos(client, mon
         assert accepted.status_code == 200
         assert accepted.headers["X-Questions-Remaining"] == remaining
     rejected = client.post(
-        "/api/ask", headers={"X-Forwarded-For": "203.0.113.7, 192.0.2.2"}, json=question
+        "/api/ask", headers={"X-Forwarded-For": "203.0.113.8, 192.0.2.1"}, json=question
     )
     assert rejected.status_code == 429
     assert rejected.headers["Retry-After"] == "1"
     assert rejected.headers["X-Questions-Remaining"] == "0"
     assert "midnight Lagos time" in rejected.json()["detail"]
     other = client.post(
-        "/api/ask", headers={"X-Forwarded-For": "203.0.113.8, 192.0.2.1"}, json=question
+        "/api/ask", headers={"X-Forwarded-For": "203.0.113.7, 192.0.2.2"}, json=question
     )
     assert other.status_code == 200
     assert other.headers["X-Questions-Remaining"] == "1"
@@ -54,6 +55,18 @@ def test_daily_question_quota_is_per_ip_and_resets_at_midnight_lagos(client, mon
     now += timedelta(seconds=1)
     assert client.get("/api/ask/quota", headers=ip).headers["X-Questions-Remaining"] == "2"
     assert client.post("/api/ask", headers=ip, json=question).headers["X-Questions-Remaining"] == "1"
+
+
+def test_question_quota_falls_back_to_peer_when_proxy_chain_is_short(client, monkeypatch):
+    monkeypatch.setattr(app.state, "trusted_proxy_hops", 2)
+    question = {"question": "When does the stipend end?"}
+    for header in ({}, {"X-Forwarded-For": "203.0.113.7"}):
+        assert client.post("/api/ask", headers=header, json=question).status_code == 200
+    assert client.post("/api/ask", json=question).status_code == 429
+    two_hops = {"X-Forwarded-For": "203.0.113.7, 192.0.2.1"}
+    assert client.post("/api/ask", headers=two_hops, json=question).status_code == 200
+    same_client = {"X-Forwarded-For": "203.0.113.7, 192.0.2.2"}
+    assert client.get("/api/ask/quota", headers=same_client).headers["X-Questions-Remaining"] == "1"
 
 
 def test_chunks_overlap_and_keep_every_word():

@@ -102,8 +102,11 @@ class DailyQuestionQuota:
 
 
 def client_ip(request: Request) -> str:
-    forwarded = request.headers.get("x-forwarded-for", "").partition(",")[0].strip()
-    return forwarded or (request.client.host if request.client else "unknown")
+    hops = request.app.state.trusted_proxy_hops
+    forwarded = ",".join(request.headers.getlist("x-forwarded-for")).split(",")
+    if 0 < hops <= len(forwarded) and (client := forwarded[-hops].strip()):
+        return client
+    return request.client.host if request.client else "unknown"
 
 
 class AnswerCache:
@@ -129,6 +132,10 @@ class AnswerCache:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    hops = int(os.environ.get("TRUSTED_PROXY_HOPS", "1"))
+    if hops < 0:
+        raise ValueError("TRUSTED_PROXY_HOPS must not be negative")
+    app.state.trusted_proxy_hops = hops
     limit = int(os.environ.get("DAILY_QUESTION_LIMIT", DAILY_QUESTION_LIMIT))
     if limit < 1:
         raise ValueError("DAILY_QUESTION_LIMIT must be positive")

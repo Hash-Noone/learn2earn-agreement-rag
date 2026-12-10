@@ -29,6 +29,8 @@ The app applies the requester-supplied rule that the starting repayment balance 
 
 Question submissions are limited to two per client IP per day and reset at midnight Lagos time. Set the positive integer `DAILY_QUESTION_LIMIT` to change the limit. The quota is held in memory by the server process, so a restart resets it; people sharing an IP share the quota. The estimator has no question limit.
 
+Set `TRUSTED_PROXY_HOPS` to the number of trusted proxies appending addresses to `X-Forwarded-For`. The default is `1` for Render; use `0` when serving directly without a trusted proxy.
+
 Gemini answers and document abstentions are cached in memory by normalized question and document filter. The cache keeps the 256 most recently used answers by default; set `ANSWER_CACHE_SIZE` to change its capacity or use `0` to disable it. Extractive fallbacks aren’t cached. Cache hits still count toward the question limit.
 
 ## Tests
