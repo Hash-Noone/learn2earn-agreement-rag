@@ -93,7 +93,12 @@ def test_home_and_sources(client):
     home = client.get("/").text
     assert "crossorigin=\"use-credentials\"" in home
     assert 'for="modular-support stipend-months"' in home
-    assert client.get("/static/manifest.webmanifest").json()["name"] == "Learn2Earn Agreement Assistant"
+    manifest = client.get("/static/manifest.webmanifest").json()
+    assert manifest["name"] == "Learn2Earn Agreement Assistant"
+    assert manifest["theme_color"] == "#ffffff"
+    assert client.get("/static/learn2earn-logo.svg").headers["content-type"] == "image/svg+xml"
+    for icon in manifest["icons"]:
+        assert client.get(icon["src"]).content.startswith(b"\x89PNG")
     assert client.get("/api/health").json() == {"status": "ok", "documents": 3}
     documents = client.get("/api/documents").json()
     assert {doc["id"] for doc in documents} == {"agreement", "addendum", "summary"}
