@@ -1,10 +1,13 @@
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from shutil import which
+from subprocess import run
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from app import app
+from app import AnswerCache, app
 from retrieval import Index, chunk_page
 
 
@@ -16,8 +19,56 @@ def index():
 @pytest.fixture
 def client(monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("DAILY_QUESTION_LIMIT", raising=False)
+    monkeypatch.delenv("ANSWER_CACHE_SIZE", raising=False)
+    monkeypatch.delenv("TRUSTED_PROXY_HOPS", raising=False)
     with TestClient(app) as test_client:
         yield test_client
+
+
+def test_daily_question_quota_is_per_ip_and_resets_at_midnight_lagos(client, monkeypatch):
+    now = datetime(2026, 12, 10, 22, 59, 59, tzinfo=timezone.utc)
+    monkeypatch.setattr(app.state.question_quota, "clock", lambda: now)
+    ip = {"X-Forwarded-For": "203.0.113.7, 192.0.2.1"}
+    question = {"question": "When does the stipend end?"}
+    status = client.get("/api/ask/quota", headers=ip)
+    assert status.status_code == 204
+    assert status.headers["X-Question-Limit"] == "2"
+    assert status.headers["X-Questions-Remaining"] == "2"
+    for invalid in ("   ", "x" * 601):
+        assert client.post("/api/ask", headers=ip, json={"question": invalid}).status_code == 422
+    for remaining in ("1", "0"):
+        accepted = client.post("/api/ask", headers=ip, json=question)
+        assert accepted.status_code == 200
+        assert accepted.headers["X-Questions-Remaining"] == remaining
+    rejected = client.post(
+        "/api/ask", headers={"X-Forwarded-For": "203.0.113.8, 192.0.2.1"}, json=question
+    )
+    assert rejected.status_code == 429
+    assert rejected.headers["Retry-After"] == "1"
+    assert rejected.headers["X-Questions-Remaining"] == "0"
+    assert "midnight Lagos time" in rejected.json()["detail"]
+    other = client.post(
+        "/api/ask", headers={"X-Forwarded-For": "203.0.113.7, 192.0.2.2"}, json=question
+    )
+    assert other.status_code == 200
+    assert other.headers["X-Questions-Remaining"] == "1"
+    assert client.get("/api/ask/quota").headers["X-Questions-Remaining"] == "2"
+    now += timedelta(seconds=1)
+    assert client.get("/api/ask/quota", headers=ip).headers["X-Questions-Remaining"] == "2"
+    assert client.post("/api/ask", headers=ip, json=question).headers["X-Questions-Remaining"] == "1"
+
+
+def test_question_quota_falls_back_to_peer_when_proxy_chain_is_short(client, monkeypatch):
+    monkeypatch.setattr(app.state, "trusted_proxy_hops", 2)
+    question = {"question": "When does the stipend end?"}
+    for header in ({}, {"X-Forwarded-For": "203.0.113.7"}):
+        assert client.post("/api/ask", headers=header, json=question).status_code == 200
+    assert client.post("/api/ask", json=question).status_code == 429
+    two_hops = {"X-Forwarded-For": "203.0.113.7, 192.0.2.1"}
+    assert client.post("/api/ask", headers=two_hops, json=question).status_code == 200
+    same_client = {"X-Forwarded-For": "203.0.113.7, 192.0.2.2"}
+    assert client.get("/api/ask/quota", headers=same_client).headers["X-Questions-Remaining"] == "1"
 
 
 def test_chunks_overlap_and_keep_every_word():
@@ -89,11 +140,69 @@ def test_addendum_eligibility_context_includes_execution_and_approval(index):
     )
 
 
+@pytest.mark.parametrize(
+    "question",
+    ["How long can I collect modular support?", "For how many months is modular learner support available?"],
+)
+def test_modular_support_duration_retrieves_the_approved_period_and_cohort_rules(index, question):
+    matches = index.search(question, limit=4)
+    summary = " ".join(p.text for p in matches if p.document.id == "summary" and p.page == 2)
+    agreement = " ".join(p.text for p in matches if p.document.id == "agreement" and p.page == 48)
+    addendum = " ".join(p.text for p in matches if p.document.id == "addendum" and p.page == 4)
+    assert "does not specify a universal end date" in summary
+    assert "SUPPORT PERIOD (one- time, monthly or annually)" in agreement
+    assert "support items and periods approved and recorded in Schedule 3" in addendum
+    assert "shall cease to be entitled" in addendum
+    assert "may transition from the Legacy Cash Stipend to modular" in addendum
+
+
+def test_estimator_counts_one_month_of_modular_support_when_months_are_blank():
+    node = which("node")
+    if not node:
+        pytest.skip("Node.js is required to run the estimator script")
+    script = r"""
+    const assert = require('node:assert/strict');
+    const fs = require('node:fs');
+    const vm = require('node:vm');
+    const fields = new Map();
+    const field = (id) => {
+      if (!fields.has(id)) {
+        fields.set(id, {value: '', validity: {valid: true}, querySelectorAll: () => [], addEventListener() {}});
+      }
+      return fields.get(id);
+    };
+    const context = {document: {querySelector: field}, fetch: () => new Promise(() => {})};
+    vm.runInNewContext(fs.readFileSync(process.argv[1], 'utf8'), context);
+    field('#modular-support').value = '25000.50';
+    context.updateEstimate();
+    assert.equal(field('#estimate').value, '₦50,001');
+    assert.match(field('#estimate-breakdown').textContent, /₦25,000\.5 \(1 month\)/);
+    field('#modular-months').value = '0';
+    context.updateEstimate();
+    assert.equal(field('#estimate').value, '₦0');
+    """
+    result = run(
+        [node, "-e", script, str(Path(__file__).resolve().parents[1] / "static" / "chat.js")],
+        capture_output=True, text=True, check=False,
+    )
+    assert result.returncode == 0, result.stderr
+
+
 def test_home_and_sources(client):
     home = client.get("/").text
     assert "crossorigin=\"use-credentials\"" in home
-    assert 'for="modular-support stipend-months"' in home
-    assert client.get("/static/manifest.webmanifest").json()["name"] == "Learn2Earn Agreement Assistant"
+    assert 'id="theme-toggle"' in home
+    assert client.get("/static/theme.js").status_code == 200
+    assert 'for="modular-support modular-months stipend-cohort unpaid-months"' in home
+    assert '<option value="njfp">NJFP — ₦0 counted</option>' in home
+    assert 'aria-describedby="unpaid-note"' in home
+    assert 'href="mailto:ikpeosas@gmail.com?subject=Learn2Earn%20Assistant%20%E2%80%93%20change%20request&amp;body=Page%20or%20section%3A%0D%0A%0D%0AWhat%20should%20change%3F%0D%0A">Request a change</a>' in home
+    manifest = client.get("/static/manifest.webmanifest").json()
+    assert manifest["name"] == "Learn2Earn Agreement Assistant"
+    assert manifest["theme_color"] == "#ffffff"
+    assert client.get("/static/learn2earn-logo.svg").headers["content-type"] == "image/svg+xml"
+    for icon in manifest["icons"]:
+        assert client.get(icon["src"]).content.startswith(b"\x89PNG")
     assert client.get("/api/health").json() == {"status": "ok", "documents": 3}
     documents = client.get("/api/documents").json()
     assert {doc["id"] for doc in documents} == {"agreement", "addendum", "summary"}
@@ -175,8 +284,11 @@ def test_calculating_the_work_placement_deadline_does_not_show_repayment_policy(
 )
 def test_gemini_or_fallback(client, monkeypatch, status_code, answer, mode, cited):
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    gemini_calls = 0
 
     async def fake_post(url, *, headers, json):
+        nonlocal gemini_calls
+        gemini_calls += 1
         assert url.endswith(":generateContent")
         assert headers["x-goog-api-key"] == "test-key"
         instruction = json["systemInstruction"]["parts"][0]["text"]
@@ -202,3 +314,65 @@ def test_gemini_or_fallback(client, monkeypatch, status_code, answer, mode, cite
             assert "2×" in data["policy"]
         else:
             assert data["policy"] is None
+    repeat = client.post(
+        "/api/ask", json={"question": "WHEN does the Legacy   Cash Stipend end?!", "document": "addendum"}
+    )
+    assert repeat.status_code == 200
+    assert repeat.headers["X-Questions-Remaining"] == "0"
+    if mode == "generated":
+        assert repeat.json() == {**data, "cached": True}
+        assert gemini_calls == 1
+    else:
+        assert repeat.json() == data
+        assert gemini_calls == 2
+
+
+def test_answer_cache_is_scoped_to_document_filter(client, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    calls = 0
+
+    async def fake_post(url, **kwargs):
+        nonlocal calls
+        calls += 1
+        return httpx.Response(
+            200,
+            request=httpx.Request("POST", url),
+            json={"candidates": [{"finishReason": "STOP", "content": {"parts": [{"text": "See the terms. [1]"}]}}]},
+        )
+
+    monkeypatch.setattr(app.state.http, "post", fake_post)
+    for document in ("addendum", "summary"):
+        answer = client.post("/api/ask", json={"question": "When does the stipend end?", "document": document})
+        assert answer.status_code == 200
+        assert answer.json()["sources"][0]["document"] == document
+        assert "cached" not in answer.json()
+    assert calls == 2
+
+
+def test_cached_legacy_cash_guidance_is_independent_of_question_spacing(client, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+
+    async def fake_post(url, **kwargs):
+        return httpx.Response(
+            200,
+            request=httpx.Request("POST", url),
+            json={"candidates": [{"finishReason": "STOP", "content": {"parts": [{"text": "See the terms. [1]"}]}}]},
+        )
+
+    monkeypatch.setattr(app.state.http, "post", fake_post)
+    first = client.post("/api/ask", json={"question": "What does Legacy  Cash mean?"}).json()
+    repeat = client.post("/api/ask", json={"question": "What does Legacy Cash mean?"}).json()
+    assert "2×" in first["policy"]
+    assert repeat == {**first, "cached": True}
+
+
+def test_answer_cache_evicts_least_recently_used():
+    cache = AnswerCache(2)
+    first, second, third = (("first", "all"), ("second", "all"), ("third", "all"))
+    cache.put(first, {"answer": "first"})
+    cache.put(second, {"answer": "second"})
+    assert cache.get(first) == {"answer": "first"}
+    cache.put(third, {"answer": "third"})
+    assert cache.get(second) is None
+    assert cache.get(first) == {"answer": "first"}
+    assert cache.get(third) == {"answer": "third"}

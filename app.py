@@ -2,12 +2,17 @@ import json
 import logging
 import os
 import re
+from collections import OrderedDict
 from contextlib import asynccontextmanager
+from datetime import datetime, time, timedelta
+from math import ceil
 from pathlib import Path
-from typing import Literal
+from threading import Lock
+from typing import Callable, Literal
+from zoneinfo import ZoneInfo
 
 import httpx
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
@@ -17,6 +22,9 @@ from retrieval import DOCUMENTS, Index, Passage
 ROOT = Path(__file__).resolve().parent
 MODEL = "gemini-3.5-flash-lite"
 LOGGER = logging.getLogger(__name__)
+DAILY_QUESTION_LIMIT = 2
+ANSWER_CACHE_SIZE = 256
+LAGOS = ZoneInfo("Africa/Lagos")
 REPAYMENT_RULE = (
     "App repayment rule: the starting balance is 2× the amount of support actually received, "
     "including the Legacy Cash Stipend (e.g. ₦100,000 → ₦200,000). "
@@ -63,8 +71,79 @@ reply with exactly this sentence, without citations or additional claims:
 """
 
 
+class DailyQuestionQuota:
+    def __init__(self, limit: int, clock: Callable[[], datetime]):
+        self.limit = limit
+        self.clock = clock
+        self.lock = Lock()
+        self.day = None
+        self.used: dict[str, int] = {}
+
+    def check(self, client: str, consume: bool = False) -> tuple[bool, dict[str, str]]:
+        with self.lock:
+            now = self.clock().astimezone(LAGOS)
+            today = now.date()
+            if self.day != today:
+                self.used.clear()
+                self.day = today
+            remaining = self.limit - self.used.get(client, 0)
+            allowed = remaining > 0
+            if consume and allowed:
+                remaining -= 1
+                self.used[client] = self.limit - remaining
+            midnight = datetime.combine(today + timedelta(days=1), time.min, LAGOS)
+            headers = {
+                "Cache-Control": "no-store",
+                "X-Question-Limit": str(self.limit),
+                "X-Questions-Remaining": str(remaining),
+                "X-Question-Reset-In": str(ceil((midnight - now).total_seconds())),
+            }
+            return allowed, headers
+
+
+def client_ip(request: Request) -> str:
+    hops = request.app.state.trusted_proxy_hops
+    forwarded = ",".join(request.headers.getlist("x-forwarded-for")).split(",")
+    if 0 < hops <= len(forwarded) and (client := forwarded[-hops].strip()):
+        return client
+    return request.client.host if request.client else "unknown"
+
+
+class AnswerCache:
+    def __init__(self, capacity: int):
+        self.capacity = capacity
+        self.lock = Lock()
+        self.entries: OrderedDict[tuple[str, str], dict] = OrderedDict()
+
+    def get(self, key: tuple[str, str]) -> dict | None:
+        with self.lock:
+            if key not in self.entries:
+                return None
+            self.entries.move_to_end(key)
+            return self.entries[key]
+
+    def put(self, key: tuple[str, str], answer: dict) -> None:
+        with self.lock:
+            self.entries[key] = answer
+            self.entries.move_to_end(key)
+            if len(self.entries) > self.capacity:
+                self.entries.popitem(last=False)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    hops = int(os.environ.get("TRUSTED_PROXY_HOPS", "1"))
+    if hops < 0:
+        raise ValueError("TRUSTED_PROXY_HOPS must not be negative")
+    app.state.trusted_proxy_hops = hops
+    limit = int(os.environ.get("DAILY_QUESTION_LIMIT", DAILY_QUESTION_LIMIT))
+    if limit < 1:
+        raise ValueError("DAILY_QUESTION_LIMIT must be positive")
+    app.state.question_quota = DailyQuestionQuota(limit, lambda: datetime.now(LAGOS))
+    capacity = int(os.environ.get("ANSWER_CACHE_SIZE", ANSWER_CACHE_SIZE))
+    if capacity < 0:
+        raise ValueError("ANSWER_CACHE_SIZE must not be negative")
+    app.state.answer_cache = AnswerCache(capacity)
     app.state.index = Index(ROOT / "data")
     async with httpx.AsyncClient(timeout=httpx.Timeout(18, connect=5)) as client:
         app.state.http = client
@@ -170,8 +249,29 @@ def pdf(document_id: str):
     raise HTTPException(404, "Unknown document")
 
 
+@app.get("/api/ask/quota", status_code=204)
+def question_quota(request: Request):
+    _, headers = request.app.state.question_quota.check(client_ip(request))
+    return Response(status_code=204, headers=headers)
+
+
 @app.post("/api/ask")
-async def ask(body: Question, request: Request):
+async def ask(body: Question, request: Request, response: Response):
+    allowed, headers = request.app.state.question_quota.check(client_ip(request), consume=True)
+    if not allowed:
+        raise HTTPException(
+            429,
+            "You’ve used all your questions for today. You can ask again after midnight Lagos time (WAT).",
+            headers={**headers, "Retry-After": headers["X-Question-Reset-In"]},
+        )
+    response.headers.update(headers)
+    cache = request.app.state.answer_cache
+    normalized_question = " ".join(body.question.lower().split()).rstrip(" .?!…;:,")
+    cache_key = (normalized_question, body.document)
+    cached = cache.get(cache_key)
+    if cached is not None:
+        return {**cached, "cached": True}
+
     passages = request.app.state.index.search(body.question, body.document)
     if not passages:
         return {
@@ -183,19 +283,21 @@ async def ask(body: Question, request: Request):
 
     answer = await generate(request.app.state.http, body.question, passages)
     policy = None
-    is_repayment_question = REPAYMENT_TERMS.search(body.question) or (
-        CALCULATION_TERMS.search(body.question) and MONEY_TERMS.search(body.question)
+    is_repayment_question = REPAYMENT_TERMS.search(normalized_question) or (
+        CALCULATION_TERMS.search(normalized_question) and MONEY_TERMS.search(normalized_question)
     )
     if answer != ABSTENTION and is_repayment_question:
         policy = f"{REPAYMENT_RULE} {RULE_CONTEXT}"
     if answer:
         cited = dict.fromkeys(int(number) for number in CITATION.findall(answer))
-        return {
+        result = {
             "mode": "generated",
             "answer": answer,
             "policy": policy,
             "sources": [source(number, passages[number - 1]) for number in cited],
         }
+        cache.put(cache_key, result)
+        return result
 
     top = passages[:4]
     citations = " ".join(f"[{number}]" for number in range(1, len(top) + 1))
