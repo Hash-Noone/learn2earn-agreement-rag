@@ -135,6 +135,23 @@ def test_ask_validation_and_unknown_question(client):
 
 
 @pytest.mark.parametrize(
+    "question",
+    [
+        "What formula does this tool use for Legacy Cash payments?",
+        "How does the tool calculate the amount paid back?",
+        "What multiplier is used for approved support?",
+        "How much will I owe if I receive ₦100,000?",
+    ],
+)
+def test_calculation_questions_show_the_app_repayment_rule(client, question):
+    response = client.post("/api/ask", json={"question": question})
+    assert response.status_code == 200
+    data = response.json()
+    assert "2× the amount of support actually received" in data["policy"]
+    assert "₦100,000 → ₦200,000" in data["policy"]
+
+
+@pytest.mark.parametrize(
     ("status_code", "answer", "mode", "cited"),
     [
         (200, "The stipend ends on February 1, 2027. [1]", "generated", [1]),
@@ -153,7 +170,8 @@ def test_gemini_or_fallback(client, monkeypatch, status_code, answer, mode, cite
         assert headers["x-goog-api-key"] == "test-key"
         instruction = json["systemInstruction"]["parts"][0]["text"]
         assert "2×" in instruction and "including the Legacy Cash Stipend" in instruction
-        assert "do not repeat that rule or disclaimer in the answer" in instruction
+        assert "do not repeat it verbatim" in instruction
+        assert "state the 2× rule explicitly" in instruction
         return httpx.Response(
             status_code,
             request=httpx.Request("POST", url),

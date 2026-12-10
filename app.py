@@ -28,7 +28,8 @@ RULE_CONTEXT = (
     "its multiplier. Confirm against your signed terms before relying on the figure."
 )
 REPAYMENT_TERMS = re.compile(
-    r"\b(?:repay\w*|balance\w*|stipend\w*|owe[ds]?|debt\w*|support costs?|financial support|2x)\b|\b2×",
+    r"\b(?:repay\w*|balance\w*|stipend\w*|ow(?:e[ds]?|ing)|debt\w*|support costs?|financial support"
+    r"|legacy cash|formula\w*|calculat\w*|multiplier\w*|2x)\b|\b2×",
     re.IGNORECASE,
 )
 CITATION = re.compile(r"\[(\d+)\]")
@@ -46,8 +47,8 @@ Use short plain-text paragraphs without Markdown formatting.
 Authoritative calculation rule for this app: {REPAYMENT_RULE}
 Clearly distinguish the app rule from what is written in the source, especially for stipends:
 {RULE_CONTEXT}
-The interface already shows the repayment rule and disclaimer separately. If a calculation
-is needed, label it as an app estimate, but do not repeat that rule or disclaimer in the answer.
+The interface shows the disclaimer separately; do not repeat it verbatim. When asked how a
+balance or repayment is calculated, state the 2× rule explicitly, labeling it as an app calculation.
 Do not cite the PDFs as the authority for the app-specific stipend multiplier; do cite the excerpt
 showing whether the stipend is included and which triggers or exceptions apply. Free core training
 does not create a repayment balance. The calculation does not mean all support is due immediately.
