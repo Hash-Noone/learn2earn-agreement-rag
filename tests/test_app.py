@@ -51,6 +51,17 @@ def test_work_and_study_queries_retrieve_the_external_commitment_clause(index, q
     )
 
 
+def test_repayment_start_query_retrieves_default_installment_date(index):
+    matches = index.search("When does repayment start if I leave or find paid work?", limit=4)
+    assert any(
+        passage.document.id == "agreement"
+        and "3.4.3" in passage.text
+        and "equal monthly instalments" in passage.text
+        and "first day of the month following the expiry" in passage.text
+        for passage in matches
+    )
+
+
 def test_home_and_sources(client):
     home = client.get("/").text
     assert "crossorigin=\"use-credentials\"" in home

@@ -27,6 +27,7 @@ STOP_WORDS = set(
 QUERY_SYNONYMS = (
     frozenset(("work", "job", "employment", "engagement")),
     frozenset(("study", "studying", "education", "educational", "school", "university", "enrolment")),
+    frozenset(("repayment", "repay", "repaid", "instalment", "installment")),
 )
 PLACEMENT_TERM = re.compile(r"\bwork placements?\b", re.IGNORECASE)
 
