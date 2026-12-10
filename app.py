@@ -3,11 +3,15 @@ import logging
 import os
 import re
 from contextlib import asynccontextmanager
+from datetime import datetime, time, timedelta
+from math import ceil
 from pathlib import Path
-from typing import Literal
+from threading import Lock
+from typing import Callable, Literal
+from zoneinfo import ZoneInfo
 
 import httpx
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
@@ -17,6 +21,8 @@ from retrieval import DOCUMENTS, Index, Passage
 ROOT = Path(__file__).resolve().parent
 MODEL = "gemini-3.5-flash-lite"
 LOGGER = logging.getLogger(__name__)
+DAILY_QUESTION_LIMIT = 2
+LAGOS = ZoneInfo("Africa/Lagos")
 REPAYMENT_RULE = (
     "App repayment rule: the starting balance is 2× the amount of support actually received, "
     "including the Legacy Cash Stipend (e.g. ₦100,000 → ₦200,000). "
@@ -63,8 +69,47 @@ reply with exactly this sentence, without citations or additional claims:
 """
 
 
+class DailyQuestionQuota:
+    def __init__(self, limit: int, clock: Callable[[], datetime]):
+        self.limit = limit
+        self.clock = clock
+        self.lock = Lock()
+        self.day = None
+        self.used: dict[str, int] = {}
+
+    def check(self, client: str, consume: bool = False) -> tuple[bool, dict[str, str]]:
+        with self.lock:
+            now = self.clock().astimezone(LAGOS)
+            today = now.date()
+            if self.day != today:
+                self.used.clear()
+                self.day = today
+            remaining = self.limit - self.used.get(client, 0)
+            allowed = remaining > 0
+            if consume and allowed:
+                remaining -= 1
+                self.used[client] = self.limit - remaining
+            midnight = datetime.combine(today + timedelta(days=1), time.min, LAGOS)
+            headers = {
+                "Cache-Control": "no-store",
+                "X-Question-Limit": str(self.limit),
+                "X-Questions-Remaining": str(remaining),
+                "X-Question-Reset-In": str(ceil((midnight - now).total_seconds())),
+            }
+            return allowed, headers
+
+
+def client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for", "").partition(",")[0].strip()
+    return forwarded or (request.client.host if request.client else "unknown")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    limit = int(os.environ.get("DAILY_QUESTION_LIMIT", DAILY_QUESTION_LIMIT))
+    if limit < 1:
+        raise ValueError("DAILY_QUESTION_LIMIT must be positive")
+    app.state.question_quota = DailyQuestionQuota(limit, lambda: datetime.now(LAGOS))
     app.state.index = Index(ROOT / "data")
     async with httpx.AsyncClient(timeout=httpx.Timeout(18, connect=5)) as client:
         app.state.http = client
@@ -170,8 +215,22 @@ def pdf(document_id: str):
     raise HTTPException(404, "Unknown document")
 
 
+@app.get("/api/ask/quota", status_code=204)
+def question_quota(request: Request):
+    _, headers = request.app.state.question_quota.check(client_ip(request))
+    return Response(status_code=204, headers=headers)
+
+
 @app.post("/api/ask")
-async def ask(body: Question, request: Request):
+async def ask(body: Question, request: Request, response: Response):
+    allowed, headers = request.app.state.question_quota.check(client_ip(request), consume=True)
+    if not allowed:
+        raise HTTPException(
+            429,
+            "You’ve used all your questions for today. You can ask again after midnight Lagos time (WAT).",
+            headers={**headers, "Retry-After": headers["X-Question-Reset-In"]},
+        )
+    response.headers.update(headers)
     passages = request.app.state.index.search(body.question, body.document)
     if not passages:
         return {

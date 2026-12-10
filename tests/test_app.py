@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import httpx
@@ -16,8 +17,42 @@ def index():
 @pytest.fixture
 def client(monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("DAILY_QUESTION_LIMIT", raising=False)
     with TestClient(app) as test_client:
         yield test_client
+
+
+def test_daily_question_quota_is_per_ip_and_resets_at_midnight_lagos(client, monkeypatch):
+    now = datetime(2026, 12, 10, 22, 59, 59, tzinfo=timezone.utc)
+    monkeypatch.setattr(app.state.question_quota, "clock", lambda: now)
+    ip = {"X-Forwarded-For": "203.0.113.7, 192.0.2.1"}
+    question = {"question": "When does the stipend end?"}
+    status = client.get("/api/ask/quota", headers=ip)
+    assert status.status_code == 204
+    assert status.headers["X-Question-Limit"] == "2"
+    assert status.headers["X-Questions-Remaining"] == "2"
+    for invalid in ("   ", "x" * 601):
+        assert client.post("/api/ask", headers=ip, json={"question": invalid}).status_code == 422
+    for remaining in ("1", "0"):
+        accepted = client.post("/api/ask", headers=ip, json=question)
+        assert accepted.status_code == 200
+        assert accepted.headers["X-Questions-Remaining"] == remaining
+    rejected = client.post(
+        "/api/ask", headers={"X-Forwarded-For": "203.0.113.7, 192.0.2.2"}, json=question
+    )
+    assert rejected.status_code == 429
+    assert rejected.headers["Retry-After"] == "1"
+    assert rejected.headers["X-Questions-Remaining"] == "0"
+    assert "midnight Lagos time" in rejected.json()["detail"]
+    other = client.post(
+        "/api/ask", headers={"X-Forwarded-For": "203.0.113.8, 192.0.2.1"}, json=question
+    )
+    assert other.status_code == 200
+    assert other.headers["X-Questions-Remaining"] == "1"
+    assert client.get("/api/ask/quota").headers["X-Questions-Remaining"] == "2"
+    now += timedelta(seconds=1)
+    assert client.get("/api/ask/quota", headers=ip).headers["X-Questions-Remaining"] == "2"
+    assert client.post("/api/ask", headers=ip, json=question).headers["X-Questions-Remaining"] == "1"
 
 
 def test_chunks_overlap_and_keep_every_word():

@@ -5,6 +5,45 @@ const send = document.querySelector("#send");
 const messages = document.querySelector("#messages");
 const starters = document.querySelector("#starters");
 const starterButtons = [...starters.querySelectorAll("button")];
+const quota = document.querySelector("#question-quota");
+let questionsRemaining;
+let resetTimer;
+let asking = false;
+
+function setAsking(busy) {
+  asking = busy;
+  send.disabled = busy || questionsRemaining === 0;
+  starterButtons.forEach(button => { button.disabled = send.disabled; });
+}
+
+function showQuota(response) {
+  if (!response.headers.has("X-Questions-Remaining")) return;
+  questionsRemaining = Number(response.headers.get("X-Questions-Remaining"));
+  const limit = response.headers.get("X-Question-Limit");
+  quota.textContent = `${questionsRemaining} of ${limit} questions left today`;
+  if (questionsRemaining === 0) quota.textContent += " · Resets at midnight Lagos time (WAT).";
+  clearTimeout(resetTimer);
+  const resetIn = Number(response.headers.get("X-Question-Reset-In"));
+  resetTimer = setTimeout(refreshQuota, resetIn * 1000);
+}
+
+async function refreshQuota() {
+  if (asking) {
+    resetTimer = setTimeout(refreshQuota, 1000);
+    return;
+  }
+  setAsking(true);
+  try {
+    const response = await fetch("/api/ask/quota");
+    if (!response.ok) throw new Error("Quota request failed");
+    showQuota(response);
+  } catch {
+    questionsRemaining = undefined;
+    quota.textContent = "Question limit unavailable. Try asking a question.";
+  } finally {
+    setAsking(false);
+  }
+}
 
 const make = (tag, className, text) => {
   const element = document.createElement(tag);
@@ -59,8 +98,7 @@ async function ask(text) {
   if (send.disabled || text.length < 3) return;
   const selectedFilter = filter.value;
   question.value = "";
-  send.disabled = true;
-  starterButtons.forEach(button => { button.disabled = true; });
+  setAsking(true);
   const prompt = make("div", "bubble user", text);
   const reply = make("article", "bubble assistant", "Searching the agreements…");
   reply.setAttribute("aria-busy", "true");
@@ -72,15 +110,20 @@ async function ask(text) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ question: text, document: selectedFilter }),
     });
-    if (!response.ok) throw new Error("Request failed");
-    showAnswer(reply, await response.json());
+    showQuota(response);
+    if (response.status === 429) {
+      reply.textContent = (await response.json()).detail;
+      if (!question.value) question.value = text;
+    } else {
+      if (!response.ok) throw new Error("Request failed");
+      showAnswer(reply, await response.json());
+    }
   } catch {
     reply.textContent = "The assistant couldn’t be reached. Please try again.";
     if (!question.value) question.value = text;
   } finally {
     reply.removeAttribute("aria-busy");
-    send.disabled = false;
-    starterButtons.forEach(button => { button.disabled = false; });
+    setAsking(false);
     messages.scrollTop += reply.getBoundingClientRect().top - messages.getBoundingClientRect().top - 10;
   }
 }
@@ -98,6 +141,7 @@ form.addEventListener("submit", event => {
 for (const button of starterButtons) {
   button.addEventListener("click", () => ask(button.textContent));
 }
+refreshQuota();
 
 const modularSupport = document.querySelector("#modular-support");
 const modularMonths = document.querySelector("#modular-months");
