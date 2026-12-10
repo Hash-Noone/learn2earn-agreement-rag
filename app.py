@@ -165,9 +165,6 @@ def pdf(document_id: str):
 @app.post("/api/ask")
 async def ask(body: Question, request: Request):
     passages = request.app.state.index.search(body.question, body.document)
-    policy = None
-    if passages and REPAYMENT_TERMS.search(body.question):
-        policy = f"{REPAYMENT_RULE} {RULE_CONTEXT}"
     if not passages:
         return {
             "mode": "no_match",
@@ -177,6 +174,9 @@ async def ask(body: Question, request: Request):
         }
 
     answer = await generate(request.app.state.http, body.question, passages)
+    policy = None
+    if answer != ABSTENTION and REPAYMENT_TERMS.search(body.question):
+        policy = f"{REPAYMENT_RULE} {RULE_CONTEXT}"
     if answer:
         cited = dict.fromkeys(int(number) for number in CITATION.findall(answer))
         return {

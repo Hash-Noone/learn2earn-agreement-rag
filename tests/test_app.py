@@ -165,3 +165,7 @@ def test_gemini_or_fallback(client, monkeypatch, status_code, answer, mode, cite
     if mode == "generated":
         assert [s["id"] for s in data["sources"]] == cited
         assert data["answer"] == answer.replace("[1, 2]", "[1] [2]")
+        if cited:
+            assert "2×" in data["policy"]
+        else:
+            assert data["policy"] is None
