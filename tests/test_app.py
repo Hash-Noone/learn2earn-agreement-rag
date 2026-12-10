@@ -1,0 +1,114 @@
+from pathlib import Path
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from app import app
+from retrieval import Index, chunk_page
+
+
+@pytest.fixture(scope="module")
+def index():
+    return Index(Path(__file__).resolve().parents[1] / "data")
+
+
+@pytest.fixture
+def client(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+def test_chunks_overlap_and_keep_every_word():
+    assert chunk_page("  one two\nthree four five six ", size=4, overlap=2) == [
+        "one two three four",
+        "three four five six",
+    ]
+    assert chunk_page("  ") == []
+
+
+def test_retrieval_covers_every_pdf_page_and_filters(index):
+    assert index.pages == {"agreement": 61, "addendum": 6, "summary": 6}
+    assert len({(p.document.id, p.page) for p in index.passages}) == 73
+    question = "When does the Legacy Cash Stipend end?"
+    matches = index.search(question, document="addendum")
+    assert all(p.document.id == "addendum" for p in matches)
+    assert any(p.page == 3 and "February 1, 2027" in p.text for p in matches[:4])
+    assert index.search("xyzzynonexistent") == []
+
+
+def test_home_and_sources(client):
+    home = client.get("/").text
+    assert "crossorigin=\"use-credentials\"" in home
+    assert 'for="modular-support stipend-months"' in home
+    assert client.get("/static/manifest.webmanifest").json()["name"] == "Learn2Earn Agreement Assistant"
+    assert client.get("/api/health").json() == {"status": "ok", "documents": 3}
+    documents = client.get("/api/documents").json()
+    assert {doc["id"] for doc in documents} == {"agreement", "addendum", "summary"}
+    for document in documents:
+        response = client.get(document["url"])
+        assert response.headers["content-type"] == "application/pdf"
+        assert response.content.startswith(b"%PDF-")
+    assert client.get("/documents/unknown").status_code == 404
+
+
+def test_ask_without_key_shows_excerpts_and_distinguishes_stipend_rule(client):
+    response = client.post(
+        "/api/ask",
+        json={"question": "How is the Legacy Cash Stipend counted in my repayment balance?", "document": "addendum"},
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["mode"] == "extractive"
+    assert "2×" in data["policy"]
+    assert "₦100,000 → ₦200,000" in data["policy"]
+    assert "do not explicitly specify" in data["policy"]
+    assert data["sources"]
+    for source in data["sources"]:
+        assert source["document"] == "addendum"
+        assert source["snippet"]
+        assert f'[{source["id"]}]' in data["answer"]
+        assert source["url"] == f'/documents/addendum#page={source["page"]}'
+
+
+def test_ask_validation_and_unknown_question(client):
+    assert client.post("/api/ask", json={"question": "   "}).status_code == 422
+    assert client.post("/api/ask", json={"question": "What are the fees?", "document": "other"}).status_code == 422
+    data = client.post("/api/ask", json={"question": "xyzzynonexistent"}).json()
+    assert data["mode"] == "no_match"
+    assert data["sources"] == []
+
+
+@pytest.mark.parametrize(
+    ("status_code", "answer", "mode", "cited"),
+    [
+        (200, "The stipend ends on February 1, 2027. [1]", "generated", [1]),
+        (200, "The stipend ends on February 1, 2027. [1, 2]", "generated", [1, 2]),
+        (200, "Unsupported citation. [1, 99]", "extractive", []),
+        (429, "", "extractive", []),
+    ],
+)
+def test_gemini_or_fallback(client, monkeypatch, status_code, answer, mode, cited):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+
+    async def fake_post(url, *, headers, json):
+        assert url.endswith(":generateContent")
+        assert headers["x-goog-api-key"] == "test-key"
+        instruction = json["systemInstruction"]["parts"][0]["text"]
+        assert "2×" in instruction and "including the Legacy Cash Stipend" in instruction
+        return httpx.Response(
+            status_code,
+            request=httpx.Request("POST", url),
+            json={"candidates": [{"finishReason": "STOP", "content": {"parts": [{"text": answer}]}}]},
+        )
+
+    monkeypatch.setattr(app.state.http, "post", fake_post)
+    data = client.post(
+        "/api/ask", json={"question": "When does the Legacy Cash Stipend end?", "document": "addendum"}
+    ).json()
+    assert data["mode"] == mode
+    assert all(s["document"] == "addendum" for s in data["sources"])
+    if mode == "generated":
+        assert [s["id"] for s in data["sources"]] == cited
+        assert data["answer"] == answer.replace("[1, 2]", "[1] [2]")

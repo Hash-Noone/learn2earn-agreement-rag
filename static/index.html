@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7f4">
+  <meta name="description" content="Ask questions about the Learn2Earn learner agreements and see the original passages behind each answer.">
+  <title>Learn2Earn Agreement Assistant</title>
+  <link rel="icon" href="/static/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="/static/icon-192.png">
+  <link rel="manifest" href="/static/manifest.webmanifest" crossorigin="use-credentials">
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/chat.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="frame brand">
+      <span class="mark" aria-hidden="true">L2</span>
+      <span>Learn2Earn <span class="brand-detail">/ Agreement Assistant</span></span>
+    </div>
+  </header>
+  <main class="frame">
+    <div class="intro">
+      <p class="eyebrow">LEARNER DOCUMENTS</p>
+      <h1>Understand your learner agreement</h1>
+      <p>Ask about support, repayment or your next step in the programme. Check the original passages behind each answer.</p>
+    </div>
+    <div class="workspace">
+      <section class="panel chat" aria-labelledby="chat-title">
+        <header class="panel-header">
+          <div>
+            <h2 id="chat-title">Agreement Assistant</h2>
+            <p>Answers with page citations</p>
+          </div>
+          <div class="filter">
+            <label for="filter">Search in</label>
+            <select id="filter">
+              <option value="all">All documents</option>
+              <option value="agreement">Enrolment Agreement</option>
+              <option value="addendum">Existing Learner Addendum</option>
+              <option value="summary">Summary of Terms</option>
+            </select>
+          </div>
+        </header>
+        <div id="starters" class="starters">
+          <p>Not sure what to ask? Start here.</p>
+          <div class="chips">
+            <button type="button">What does the Addendum change for existing learners?</button>
+            <button type="button">How is the Legacy Cash Stipend counted in my repayment balance?</button>
+            <button type="button">When does repayment start if I leave or find paid work?</button>
+            <button type="button">What happens if my Work Placement is terminated?</button>
+          </div>
+        </div>
+        <div id="messages" class="messages" role="log" aria-live="polite" aria-relevant="additions"></div>
+        <form id="ask-form">
+          <label for="question" class="sr-only">Your question</label>
+          <textarea id="question" rows="2" minlength="3" maxlength="600" placeholder="Ask about the Learn2Earn agreements…" required></textarea>
+          <button id="send" type="submit">Ask <span aria-hidden="true">↑</span></button>
+          <p class="form-note">Don’t include personal details. This tool is not legal advice.</p>
+        </form>
+      </section>
+      <aside class="sidebar" aria-label="Agreement resources">
+        <section class="panel resource" aria-labelledby="rule-title">
+          <p class="eyebrow">APP REPAYMENT RULE</p>
+          <h2 id="rule-title">2× the support received</h2>
+          <p>₦100,000 in support starts as a ₦200,000 balance, including the Legacy Cash Stipend. Payments, credits and waivers reduce what remains.</p>
+          <p class="fine-print">The PDFs don’t explicitly set a stipend multiplier. The 2× stipend rule was supplied for this app; confirm it against your signed terms.</p>
+          <div class="estimator" aria-labelledby="estimate-title">
+            <h3 id="estimate-title">Estimate your starting balance</h3>
+            <p class="fine-print">Enter support already received. The two options cannot be received at the same time.</p>
+            <label for="modular-support">Modular support received (₦)</label>
+            <input id="modular-support" type="number" inputmode="decimal" min="0" max="9999999999" step="0.01" placeholder="0">
+            <label for="stipend-months">Stipend months paid (₦100,000 each)</label>
+            <input id="stipend-months" type="number" inputmode="numeric" min="0" max="999" step="1" placeholder="0">
+            <output id="estimate" for="modular-support stipend-months" aria-live="polite">₦0</output>
+            <p class="fine-print">Before repayments, credits and waivers. This is not the amount currently due.</p>
+          </div>
+        </section>
+        <section class="panel resource" aria-labelledby="documents-title">
+          <h2 id="documents-title">Source documents</h2>
+          <ul id="documents" class="documents">
+            <li><a href="/documents/agreement" target="_blank" rel="noopener">Learner Enrolment Agreement <span>61 pages · PDF ↗</span></a></li>
+            <li><a href="/documents/addendum" target="_blank" rel="noopener">Existing Learner Addendum <span>6 pages · PDF ↗</span></a></li>
+            <li><a href="/documents/summary" target="_blank" rel="noopener">Summary of Terms <span>6 pages · PDF ↗</span></a></li>
+          </ul>
+        </section>
+      </aside>
+    </div>
+    <section class="panel guide" aria-labelledby="guide-title">
+      <p class="eyebrow">EXISTING LEARNER CHECKLIST</p>
+      <h2 id="guide-title">Clauses to review before you sign or switch support</h2>
+      <p>Read the Addendum together with the Agreement and your individual schedules. The summary is a guide, not a substitute for the terms you sign.</p>
+      <div class="guide-items">
+        <details>
+          <summary>Existing Learner Addendum</summary>
+          <ul>
+            <li><strong>Eligibility and election (§§1–2):</strong> If you began on or before 1 December 2026, check your active enrolment, participation and written approval. You elect either the ₦100,000 monthly stipend or approved modular support, not both. Switching requires approval in writing. <a href="/documents/addendum#page=1">PDF pp. 1–2</a></li>
+            <li><strong>Stipend records and end date (§§2.6–2.11):</strong> The stipend ends 1 February 2027. Signing does not restart it. Past payments count toward the balance and validly due unpaid amounts should be reconciled. <a href="/documents/addendum#page=2">PDF pp. 2–3</a></li>
+            <li><strong>Participation and transition (§§3–4):</strong> Check attendance, progress and compliance requirements, and the different February and July cohort rules. A switch or interruption does not clear your balance. Verify the ledger before acknowledging it. <a href="/documents/addendum#page=3">PDF pp. 3–5</a></li>
+            <li><strong>Which terms control (§5):</strong> The Addendum prevails only where there is a conflict about choosing between the two support options; other Agreement terms generally continue. <a href="/documents/addendum#page=6">PDF p. 6</a></li>
+          </ul>
+        </details>
+        <details>
+          <summary>Learner Enrolment Agreement</summary>
+          <ul>
+            <li><strong>Costs and support (§§2.8–2.16; Schedule 3):</strong> Core training is free, but optional fees and approved support can apply. Check what is approved for you and the outside work or study restrictions before taking support. <a href="/documents/agreement#page=7">PDF pp. 7–11</a></li>
+            <li><strong>Internship and placement (§2.24; §3.3):</strong> Check assessment and certification requirements, the separate internship terms, when repayment or discharge applies, and what happens if a paid placement is not offered or ends early. <a href="/documents/agreement#page=11">Read from PDF p. 11</a></li>
+            <li><strong>Repayment, exit and recovery (§§3–4, 7):</strong> Check the balance statement, triggers for voluntary exit and qualifying independent paid work, the payment plan, hardship options and how to dispute a recovery statement. Confirm exit timing in writing if you have no paid work. <a href="/documents/agreement#page=15">Read from PDF p. 15</a></li>
+            <li><strong>Other obligations (§§4–5, 8–9, 12–15, 17–18):</strong> Review conduct and appeals, media consent and withdrawal, confidentiality and ownership of work, dispute resolution, and when a material change requires written acceptance. <a href="/documents/agreement">Open Agreement PDF</a></li>
+          </ul>
+        </details>
+        <details>
+          <summary>Summary of Terms</summary>
+          <ul>
+            <li><strong>Support and cohorts (§§1–3):</strong> Cross-check the support costs, eligibility limits and transition date against your Addendum and Schedule 3. <a href="/documents/summary#page=1">PDF pp. 1–2</a></li>
+            <li><strong>Progression, placement and repayment (§§4–6):</strong> Review internship and work placement conditions, discharge exceptions, hardship and collection. The summary flags the lack of an express stipend multiplier and the need to clarify exit timing. <a href="/documents/summary#page=2">PDF pp. 2–4</a></li>
+            <li><strong>Other rights and protections (§§7–8):</strong> Review IP, media consent, campus monitoring, appeals, programme changes and any special arrangements applicable to you. <a href="/documents/summary#page=4">PDF pp. 4–6</a></li>
+          </ul>
+        </details>
+      </div>
+    </section>
+  </main>
+  <footer class="frame footer">
+    <span>Learn2Earn Agreement Assistant · Verify against your signed terms.</span>
+    <a href="https://app.devin.ai/sessions/31130e1faa724ba68bf3e90300a21288">Request changes</a>
+  </footer>
+</body>
+</html>

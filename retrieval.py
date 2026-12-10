@@ -1,0 +1,101 @@
+import math
+import re
+from collections import Counter
+from dataclasses import dataclass
+from pathlib import Path
+
+from pypdf import PdfReader
+
+
+@dataclass(frozen=True)
+class Document:
+    id: str
+    title: str
+    filename: str
+
+
+DOCUMENTS = (
+    Document("agreement", "Learner Enrolment Agreement", "learner-enrolment-agreement.pdf"),
+    Document("addendum", "Existing Learner Addendum", "existing-learner-addendum.pdf"),
+    Document("summary", "Summary of Terms", "summary-of-terms.pdf"),
+)
+STOP_WORDS = set(
+    "a an and any are as at be been by can could do does for from had has have how i if "
+    "in into is it may me my of on or our should so than that the their them then there "
+    "these they this to up us was we were what when where which who will with would you your".split()
+)
+
+
+@dataclass(frozen=True)
+class Passage:
+    document: Document
+    page: int
+    text: str
+
+
+def tokenize(text: str) -> list[str]:
+    return [
+        word.removesuffix("s") if len(word) > 4 and not word.endswith("ss") else word
+        for word in re.findall(r"[^\W_]+(?:\.\d+)*", text.casefold())
+        if word not in STOP_WORDS
+    ]
+
+
+def chunk_page(text: str, size: int = 135, overlap: int = 35) -> list[str]:
+    words = text.replace("\u200b", "").replace("\u00ad", "").split()
+    chunks = []
+    for start in range(0, len(words), size - overlap):
+        chunks.append(" ".join(words[start : start + size]))
+        if start + size >= len(words):
+            break
+    return chunks
+
+
+class Index:
+    def __init__(self, directory: Path):
+        self.passages = []
+        self.pages = {}
+        for document in DOCUMENTS:
+            reader = PdfReader(directory / document.filename)
+            self.pages[document.id] = len(reader.pages)
+            for page, pdf_page in enumerate(reader.pages, 1):
+                text = pdf_page.extract_text()
+                self.passages.extend(Passage(document, page, chunk) for chunk in chunk_page(text))
+
+        self.counts = [Counter(tokenize(passage.text)) for passage in self.passages]
+        self.lengths = [sum(counts.values()) for counts in self.counts]
+        self.average_length = sum(self.lengths) / len(self.lengths)
+        frequency = Counter(word for counts in self.counts for word in counts)
+        self.weights = {
+            word: math.log1p((len(self.counts) - count + 0.5) / (count + 0.5))
+            for word, count in frequency.items()
+        }
+
+    def search(self, question: str, document: str = "all", limit: int = 9) -> list[Passage]:
+        query = set(tokenize(question))
+        ranked = []
+        for passage, counts, length in zip(self.passages, self.counts, self.lengths):
+            if document != "all" and document != passage.document.id:
+                continue
+            norm = 1.5 * (0.25 + 0.75 * length / self.average_length)
+            score = sum(
+                self.weights[word] * (counts[word] * 2.5) / (counts[word] + norm)
+                for word in sorted(query & counts.keys())
+            )
+            if score:
+                ranked.append((score, passage))
+        ranked.sort(key=lambda item: item[0], reverse=True)
+        threshold = ranked[0][0] * 0.12 if ranked else 0
+        seen = Counter()
+        results = []
+        for score, passage in ranked:
+            if score < threshold:
+                break
+            page = (passage.document.id, passage.page)
+            if seen[page] == 2:
+                continue
+            seen[page] += 1
+            results.append(passage)
+            if len(results) == limit:
+                break
+        return results
