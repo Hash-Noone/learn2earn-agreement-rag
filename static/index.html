@@ -78,9 +78,23 @@
             <label for="modular-months">Months of modular support received</label>
             <input id="modular-months" type="number" inputmode="numeric" min="0" max="999" step="1" placeholder="0">
             <p class="fine-print">For one-off or varying support, enter the total received and use 1 month.</p>
-            <label for="stipend-months">Stipend months paid (₦100,000 each)</label>
-            <input id="stipend-months" type="number" inputmode="numeric" min="0" max="999" step="1" placeholder="0">
-            <output id="estimate" for="modular-support modular-months stipend-months" aria-live="polite">₦0</output>
+            <label for="stipend-cohort">Stipend cohort (₦100,000 per paid month)</label>
+            <select id="stipend-cohort">
+              <option value="none">No stipend / modular only</option>
+              <option value="njfp">NJFP — ₦0 counted</option>
+              <option value="march">March cohort</option>
+              <option value="july">July 2026 cohort</option>
+            </select>
+            <p id="njfp-note" class="fine-print" hidden>Payments made directly by NJFP do not count toward your repayment balance. Separately funded Learn2Earn support can still count. <a href="/documents/agreement#page=59">Agreement Schedule 5, p. 59</a></p>
+            <div id="stipend-adjustment" hidden>
+              <p class="fine-print">The estimator counts through the current month, no later than January 2027. Confirm your actual commencement date in your learner portal. <a href="/documents/addendum#page=3">Addendum pp. 2–3, §§2.6–2.7</a></p>
+              <p id="march-note" class="fine-print" hidden>This estimate uses March 2026 as the first paid month. The Addendum calls the early intake the “First Cohort” and says it began on 9 February 2026.</p>
+              <label for="unpaid-months">Months not paid (optional)</label>
+              <input id="unpaid-months" type="number" inputmode="numeric" min="0" step="1" placeholder="0" aria-describedby="unpaid-note" disabled>
+              <p id="unpaid-note" class="fine-print">If you didn't get paid for some months, enter how many. Learn2Earn must confirm any validly due unpaid stipend in writing. Include it in the balance only when paid. <a href="/documents/addendum#page=3">Addendum p. 3, §2.10</a></p>
+            </div>
+            <p id="estimate-breakdown" class="fine-print"></p>
+            <output id="estimate" for="modular-support modular-months stipend-cohort unpaid-months" aria-live="polite">₦0</output>
             <p class="fine-print">Before repayments, credits and waivers. This is not the amount currently due.</p>
           </div>
           <div class="support-duration">

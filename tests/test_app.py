@@ -110,7 +110,9 @@ def test_home_and_sources(client):
     assert "crossorigin=\"use-credentials\"" in home
     assert 'id="theme-toggle"' in home
     assert client.get("/static/theme.js").status_code == 200
-    assert 'for="modular-support modular-months stipend-months"' in home
+    assert 'for="modular-support modular-months stipend-cohort unpaid-months"' in home
+    assert '<option value="njfp">NJFP — ₦0 counted</option>' in home
+    assert 'aria-describedby="unpaid-note"' in home
     manifest = client.get("/static/manifest.webmanifest").json()
     assert manifest["name"] == "Learn2Earn Agreement Assistant"
     assert manifest["theme_color"] == "#ffffff"

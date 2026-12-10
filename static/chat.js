@@ -101,25 +101,47 @@ for (const button of starterButtons) {
 
 const modularSupport = document.querySelector("#modular-support");
 const modularMonths = document.querySelector("#modular-months");
-const stipendMonths = document.querySelector("#stipend-months");
+const stipendCohort = document.querySelector("#stipend-cohort");
+const unpaidMonths = document.querySelector("#unpaid-months");
+const stipendAdjustment = document.querySelector("#stipend-adjustment");
+const njfpNote = document.querySelector("#njfp-note");
+const marchNote = document.querySelector("#march-note");
+const estimateBreakdown = document.querySelector("#estimate-breakdown");
 const estimate = document.querySelector("#estimate");
 const naira = new Intl.NumberFormat("en-NG", {
   style: "currency",
   currency: "NGN",
   minimumFractionDigits: 0,
 });
+const stipendStartMonths = {march: 2026 * 12 + 2, july: 2026 * 12 + 6};
+const lastStipendMonth = 2027 * 12;
 
 function updateEstimate() {
-  if (![modularSupport, modularMonths, stipendMonths].every(input => input.validity.valid)) {
+  const cohort = stipendCohort.value;
+  const firstMonth = stipendStartMonths[cohort];
+  stipendAdjustment.hidden = firstMonth === undefined;
+  unpaidMonths.disabled = stipendAdjustment.hidden;
+  njfpNote.hidden = cohort !== "njfp";
+  marchNote.hidden = cohort !== "march";
+  if (![modularSupport, modularMonths, unpaidMonths].every(input => input.validity.valid)) {
+    estimateBreakdown.textContent = "";
     estimate.value = "Enter a valid amount and whole months.";
     return;
   }
+  const now = new Date();
+  const currentMonth = now.getFullYear() * 12 + now.getMonth();
+  const scheduledMonths = firstMonth === undefined
+    ? 0
+    : Math.max(0, Math.min(currentMonth, lastStipendMonth) - firstMonth + 1);
+  const paidMonths = Math.max(0, scheduledMonths - Number(unpaidMonths.value));
   const modularKobo = Math.round(Number(modularSupport.value) * 100) * Number(modularMonths.value);
-  const stipendKobo = Number(stipendMonths.value) * 10_000_000;
+  const stipendKobo = paidMonths * 10_000_000;
+  estimateBreakdown.textContent = `Modular support: ${naira.format(modularKobo / 100)}. Stipend: ${naira.format(stipendKobo / 100)} (${paidMonths} of ${scheduledMonths} months counted as paid).`;
   estimate.value = naira.format((modularKobo + stipendKobo) * 2 / 100);
 }
 
 modularSupport.addEventListener("input", updateEstimate);
 modularMonths.addEventListener("input", updateEstimate);
-stipendMonths.addEventListener("input", updateEstimate);
+stipendCohort.addEventListener("change", updateEstimate);
+unpaidMonths.addEventListener("input", updateEstimate);
 updateEstimate();
