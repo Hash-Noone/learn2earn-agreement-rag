@@ -23,11 +23,13 @@ The same `Dockerfile` works locally with `docker build -t learn2earn .` and `doc
 
 ## How answers work
 
-At startup, pypdf extracts the text of the 73 original PDF pages. The server ranks overlapping, page-scoped passages using BM25, then optionally sends the question and top matches to Gemini. It returns only valid numbered citations as links to PDF page numbers, including the cover page. The app does not store chats. Do not enter personal information; when generation is on, questions and retrieved excerpts are sent to Gemini.
+At startup, pypdf extracts the text of the 73 original PDF pages. The server ranks overlapping, page-scoped passages using BM25, then optionally sends the question and top matches to Gemini. It returns only valid numbered citations as links to PDF page numbers, including the cover page. The app does not keep a persistent chat history. Do not enter personal information; when generation is on, questions and retrieved excerpts are sent to Gemini.
 
 The app applies the requester-supplied rule that the starting repayment balance is **2× support actually received**, including Legacy Cash Stipend payments, before credits, waivers, and repayments. The PDFs say that stipend payments count toward the balance but do not explicitly set their multiplier. The app marks the distinction; it is not a substitute for the executed agreement or legal advice.
 
 Question submissions are limited to two per client IP per day and reset at midnight Lagos time. Set the positive integer `DAILY_QUESTION_LIMIT` to change the limit. The quota is held in memory by the server process, so a restart resets it; people sharing an IP share the quota. The estimator has no question limit.
+
+Gemini answers and document abstentions are cached in memory by normalized question and document filter. The cache keeps the 256 most recently used answers by default; set `ANSWER_CACHE_SIZE` to change its capacity or use `0` to disable it. Extractive fallbacks aren’t cached. Cache hits still count toward the question limit.
 
 ## Tests
 

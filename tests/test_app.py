@@ -5,7 +5,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from app import app
+from app import AnswerCache, app
 from retrieval import Index, chunk_page
 
 
@@ -18,6 +18,7 @@ def index():
 def client(monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("DAILY_QUESTION_LIMIT", raising=False)
+    monkeypatch.delenv("ANSWER_CACHE_SIZE", raising=False)
     with TestClient(app) as test_client:
         yield test_client
 
@@ -236,8 +237,11 @@ def test_calculating_the_work_placement_deadline_does_not_show_repayment_policy(
 )
 def test_gemini_or_fallback(client, monkeypatch, status_code, answer, mode, cited):
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    gemini_calls = 0
 
     async def fake_post(url, *, headers, json):
+        nonlocal gemini_calls
+        gemini_calls += 1
         assert url.endswith(":generateContent")
         assert headers["x-goog-api-key"] == "test-key"
         instruction = json["systemInstruction"]["parts"][0]["text"]
@@ -263,3 +267,48 @@ def test_gemini_or_fallback(client, monkeypatch, status_code, answer, mode, cite
             assert "2×" in data["policy"]
         else:
             assert data["policy"] is None
+    repeat = client.post(
+        "/api/ask", json={"question": "WHEN does the Legacy   Cash Stipend end?!", "document": "addendum"}
+    )
+    assert repeat.status_code == 200
+    assert repeat.headers["X-Questions-Remaining"] == "0"
+    if mode == "generated":
+        assert repeat.json() == {**data, "cached": True}
+        assert gemini_calls == 1
+    else:
+        assert repeat.json() == data
+        assert gemini_calls == 2
+
+
+def test_answer_cache_is_scoped_to_document_filter(client, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    calls = 0
+
+    async def fake_post(url, **kwargs):
+        nonlocal calls
+        calls += 1
+        return httpx.Response(
+            200,
+            request=httpx.Request("POST", url),
+            json={"candidates": [{"finishReason": "STOP", "content": {"parts": [{"text": "See the terms. [1]"}]}}]},
+        )
+
+    monkeypatch.setattr(app.state.http, "post", fake_post)
+    for document in ("addendum", "summary"):
+        answer = client.post("/api/ask", json={"question": "When does the stipend end?", "document": document})
+        assert answer.status_code == 200
+        assert answer.json()["sources"][0]["document"] == document
+        assert "cached" not in answer.json()
+    assert calls == 2
+
+
+def test_answer_cache_evicts_least_recently_used():
+    cache = AnswerCache(2)
+    first, second, third = (("first", "all"), ("second", "all"), ("third", "all"))
+    cache.put(first, {"answer": "first"})
+    cache.put(second, {"answer": "second"})
+    assert cache.get(first) == {"answer": "first"}
+    cache.put(third, {"answer": "third"})
+    assert cache.get(second) is None
+    assert cache.get(first) == {"answer": "first"}
+    assert cache.get(third) == {"answer": "third"}
