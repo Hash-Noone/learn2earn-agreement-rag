@@ -150,6 +150,7 @@ def test_gemini_or_fallback(client, monkeypatch, status_code, answer, mode, cite
         assert headers["x-goog-api-key"] == "test-key"
         instruction = json["systemInstruction"]["parts"][0]["text"]
         assert "2×" in instruction and "including the Legacy Cash Stipend" in instruction
+        assert "do not repeat that rule or disclaimer in the answer" in instruction
         return httpx.Response(
             status_code,
             request=httpx.Request("POST", url),

@@ -46,6 +46,8 @@ Use short plain-text paragraphs without Markdown formatting.
 Authoritative calculation rule for this app: {REPAYMENT_RULE}
 Clearly distinguish the app rule from what is written in the source, especially for stipends:
 {RULE_CONTEXT}
+The interface already shows the repayment rule and disclaimer separately. If a calculation
+is needed, label it as an app estimate, but do not repeat that rule or disclaimer in the answer.
 Do not cite the PDFs as the authority for the app-specific stipend multiplier; do cite the excerpt
 showing whether the stipend is included and which triggers or exceptions apply. Free core training
 does not create a repayment balance. The calculation does not mean all support is due immediately.
