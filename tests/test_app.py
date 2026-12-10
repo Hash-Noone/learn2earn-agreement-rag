@@ -98,6 +98,8 @@ def test_ask_validation_and_unknown_question(client):
     [
         (200, "The stipend ends on February 1, 2027. [1]", "generated", [1]),
         (200, "The stipend ends on February 1, 2027. [1, 2]", "generated", [1, 2]),
+        (200, "The supplied documents do not provide enough information to answer this question.", "generated", []),
+        (200, "The stipend never ends.", "extractive", []),
         (200, "Unsupported citation. [1, 99]", "extractive", []),
         (429, "", "extractive", []),
     ],
