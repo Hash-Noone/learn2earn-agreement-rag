@@ -25,7 +25,7 @@ MODEL = "gemini-3.5-flash-lite"
 LOGGER = logging.getLogger(__name__)
 DAILY_QUESTION_LIMIT = 2
 ANSWER_CACHE_SIZE = 256
-CLIENT_IP_HEADERS = "cf-connecting-ip,true-client-ip"
+CLIENT_IP_HEADERS = ""
 LAGOS = ZoneInfo("Africa/Lagos")
 REPAYMENT_RULE = (
     "App repayment rule: the starting balance is 2× the amount of support actually received, "

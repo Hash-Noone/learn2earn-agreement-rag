@@ -65,6 +65,7 @@ def test_daily_question_quota_is_per_ip_and_resets_at_midnight_lagos(client, mon
     assert client.post("/api/ask", headers=ip, json=question).headers["X-Questions-Remaining"] == "1"
 
 
+@pytest.mark.parametrize("client", ["cf-connecting-ip"], indirect=True)
 def test_render_visitor_ips_have_separate_quotas_behind_the_same_proxy(client):
     first = {
         "CF-Connecting-IP": "203.0.113.7", "True-Client-IP": "192.0.2.4",
@@ -80,6 +81,7 @@ def test_render_visitor_ips_have_separate_quotas_behind_the_same_proxy(client):
     assert client.get("/api/ask/quota", headers=second).headers["X-Questions-Remaining"] == "1"
 
 
+@pytest.mark.parametrize("client", ["cf-connecting-ip,true-client-ip"], indirect=True)
 @pytest.mark.parametrize(
     ("headers", "fallback"),
     [
@@ -94,6 +96,20 @@ def test_invalid_visitor_ip_headers_fall_back_in_order(client, headers, fallback
     question = {"question": "When does the stipend end?"}
     assert client.post("/api/ask", headers=headers, json=question).status_code == 200
     assert client.get("/api/ask/quota", headers=fallback).headers["X-Questions-Remaining"] == "1"
+
+
+def test_default_quota_ignores_unconfigured_visitor_ip_headers(client):
+    question = {"question": "When does the stipend end?"}
+    for octet, expected in ((7, "1"), (8, "0")):
+        headers = {"CF-Connecting-IP": f"203.0.113.{octet}", "True-Client-IP": f"192.0.2.{octet}"}
+        response = client.post("/api/ask", headers=headers, json=question)
+        assert response.status_code == 200
+        assert response.headers["X-Questions-Remaining"] == expected
+    assert client.post(
+        "/api/ask",
+        headers={"CF-Connecting-IP": "203.0.113.9", "True-Client-IP": "192.0.2.9"},
+        json=question,
+    ).status_code == 429
 
 
 def test_question_quota_falls_back_to_peer_when_proxy_chain_is_short(client, monkeypatch):
