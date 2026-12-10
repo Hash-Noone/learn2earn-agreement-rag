@@ -29,7 +29,12 @@ RULE_CONTEXT = (
 )
 REPAYMENT_TERMS = re.compile(
     r"\b(?:repay\w*|balance\w*|stipend\w*|ow(?:e[ds]?|ing)|debt\w*|support costs?|financial support"
-    r"|legacy cash|formula\w*|calculat\w*|multiplier\w*|2x)\b|\b2×",
+    r"|legacy cash|2x)\b|\b2×",
+    re.IGNORECASE,
+)
+CALCULATION_TERMS = re.compile(r"\b(?:formula\w*|calculat\w*|multiplier\w*)\b", re.IGNORECASE)
+MONEY_TERMS = re.compile(
+    r"\b(?:support|costs?|naira|payments?|pa(?:id|y(?:s|ing)?) back)\b|₦",
     re.IGNORECASE,
 )
 CITATION = re.compile(r"\[(\d+)\]")
@@ -178,7 +183,10 @@ async def ask(body: Question, request: Request):
 
     answer = await generate(request.app.state.http, body.question, passages)
     policy = None
-    if answer != ABSTENTION and REPAYMENT_TERMS.search(body.question):
+    is_repayment_question = REPAYMENT_TERMS.search(body.question) or (
+        CALCULATION_TERMS.search(body.question) and MONEY_TERMS.search(body.question)
+    )
+    if answer != ABSTENTION and is_repayment_question:
         policy = f"{REPAYMENT_RULE} {RULE_CONTEXT}"
     if answer:
         cited = dict.fromkeys(int(number) for number in CITATION.findall(answer))

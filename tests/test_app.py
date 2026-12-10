@@ -139,6 +139,7 @@ def test_ask_validation_and_unknown_question(client):
     [
         "What formula does this tool use for Legacy Cash payments?",
         "How does the tool calculate the amount paid back?",
+        "How does the tool calculate the amount of the payment?",
         "What multiplier is used for approved support?",
         "How much will I owe if I receive ₦100,000?",
     ],
@@ -149,6 +150,13 @@ def test_calculation_questions_show_the_app_repayment_rule(client, question):
     data = response.json()
     assert "2× the amount of support actually received" in data["policy"]
     assert "₦100,000 → ₦200,000" in data["policy"]
+
+
+def test_calculating_the_work_placement_deadline_does_not_show_repayment_policy(client):
+    response = client.post("/api/ask", json={"question": "How is the work placement deadline calculated?"})
+    assert response.status_code == 200
+    assert response.json()["sources"]
+    assert response.json()["policy"] is None
 
 
 @pytest.mark.parametrize(
