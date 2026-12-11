@@ -24,7 +24,7 @@ The same `Dockerfile` works locally with `docker build -t learn2earn .` and `doc
 
 ## How answers work
 
-At startup, pypdf extracts the text of the 73 original PDF pages. The server ranks overlapping, page-scoped passages using BM25, then optionally sends the question and top matches to Gemini. It returns only valid numbered citations as links to PDF page numbers, including the cover page. The app does not keep a persistent chat history. Do not enter personal information; when generation is on, questions and retrieved excerpts are sent to Gemini.
+At startup, pypdf extracts the text of the 73 original PDF pages. The server ranks overlapping, page-scoped passages using BM25, then optionally sends the question and top matches to Gemini. It returns only valid numbered citations as links to PDF page numbers, including the cover page. The browser keeps the last 20 chat exchanges in the current tab's session so they remain visible when you navigate away and back. The server does not keep a persistent chat history. Do not enter personal information; when generation is on, questions and retrieved excerpts are sent to Gemini.
 
 The app applies the requester-supplied rule that the starting repayment balance is **2× support actually received**, including Legacy Cash Stipend payments, before credits, waivers, and repayments. The PDFs say that stipend payments count toward the balance but do not explicitly set their multiplier. The app marks the distinction; it is not a substitute for the executed agreement or legal advice.
 
