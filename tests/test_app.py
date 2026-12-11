@@ -305,6 +305,10 @@ def test_about_page_lists_projects_and_shared_navigation(client):
     ):
         assert f'href="https://github.com/Hash-Noone/{repo}"' in response.text
     assert 'class="brand-identity" href="/"' in response.text
+    assert response.text.count('<a class="back-to-assistant" href="/">← Back to the assistant</a>') == 2
+    assert all(f'id="{section}-title"' in response.text for section in ("skills", "work", "learning"))
+    assert response.text.count("<strong>What I built:</strong>") == 8
+    assert "<strong>What I practiced:</strong>" in response.text
     assert 'id="theme-toggle"' in response.text
     assert "Get in touch" in response.text
     assert 'href="https://wa.me/2349032022318"' in response.text
@@ -323,8 +327,9 @@ def test_home_and_sources(client):
     assert 'aria-label="Contact and social links"' in home
     assert '<link rel="stylesheet" href="/static/styles.css?v=' in home
     assert '<script src="/static/chat.js?v=' in home
-    assert home.split('<ul class="social-links">', 1)[1].split("</ul>", 1)[0].count('<svg width="16" height="16"') == 4
-    assert "WhatsApp +234 903 202 2318" in home
+    socials = home.split('<ul class="social-links">', 1)[1].split("</ul>", 1)[0]
+    assert socials.count('<svg width="14" height="14"') == 4
+    assert socials.split("</svg>", 1)[1].split("</a>", 1)[0].strip() == "WhatsApp"
     for url in (
         "https://wa.me/2349032022318",
         "https://github.com/Hash-Noone",
