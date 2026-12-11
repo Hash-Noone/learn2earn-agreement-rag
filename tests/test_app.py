@@ -295,7 +295,9 @@ def test_about_page_lists_projects_and_shared_navigation(client):
     response = client.get("/about")
     assert response.status_code == 200
     assert "text/html" in response.headers["content-type"]
-    assert "<h1>Osas Ikpe</h1>" in response.text
+    assert "<h1>Moses Agiga Ikpe</h1>" in response.text
+    assert "<title>About the creator: Moses Agiga Ikpe · Learn2Earn Agreement Assistant</title>" in response.text
+    assert '<meta name="description" content="Meet Moses Agiga Ikpe,' in response.text
     for repo in (
         "learn2earn-agreement-rag", "Nigerian-Law-Ai", "chess_coach", "ai-coding-lms",
         "company_policy_qa_assistant", "github_autopusher", "online-pharmacy", "loan_app",
