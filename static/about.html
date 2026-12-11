@@ -10,27 +10,64 @@
   <link rel="apple-touch-icon" href="/static/icon-192.png">
   <link rel="manifest" href="/static/manifest.webmanifest" crossorigin="use-credentials">
   <script src="/static/theme.js"></script>
-  <link rel="stylesheet" href="/static/styles.css?v=20261211-about">
+  <link rel="stylesheet" href="/static/styles.css?v=20261211-about-polish">
 </head>
 <body>
   <!-- site-header -->
   <main class="frame about-page">
     <header class="intro">
+      <a class="back-to-assistant" href="/">← Back to the assistant</a>
       <p class="eyebrow">About the creator</p>
       <h1>Moses Agiga Ikpe</h1>
       <p>Aspiring AI engineer and backend developer from Nigeria</p>
     </header>
     <section class="panel bio" aria-labelledby="bio-title">
       <h2 id="bio-title">About me</h2>
-      <p>I learn by building practical software, from command-line tools to applications that use language models to help people find and understand information. I work hands-on with Python, FastAPI, large language models (LLMs), retrieval-augmented generation (RAG), and AI agents. I also have foundations in Go, JavaScript, PostgreSQL, and Docker.</p>
-      <p>I’m continuing to study algorithms, data structures, backend architecture, and machine learning. I believe good engineering starts with understanding the problem and ends with something people can actually use. My goal is to build reliable AI products that solve real problems.</p>
+      <p>I learn by building practical software, from command-line tools that automate everyday tasks to applications that help people find and understand information.</p>
+      <p>I started with programming fundamentals and grew interested in backend development, machine learning, and applications powered by language models. In projects like Learn2Earn and Nigerian Law AI, that means helping people navigate dense documents and check answers against the original text. My goal is to build reliable AI tools that people can use to solve real problems.</p>
     </section>
+    <section class="panel bio" aria-labelledby="skills-title">
+      <h2 id="skills-title">Skills</h2>
+      <div class="about-columns">
+        <div>
+          <h3>Hands-on</h3>
+          <ul class="tech-tags">
+            <li>Python</li>
+            <li>FastAPI</li>
+            <li>Large language models (LLMs)</li>
+            <li>Retrieval-augmented generation (RAG)</li>
+            <li>AI agents</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Foundations</h3>
+          <ul class="tech-tags">
+            <li>Go</li>
+            <li>JavaScript</li>
+            <li>PostgreSQL</li>
+            <li>Docker</li>
+            <li>Algorithms &amp; data structures</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+    <div class="about-columns about-approach">
+      <section class="panel bio" aria-labelledby="work-title">
+        <h2 id="work-title">How I work</h2>
+        <p>Good engineering starts with understanding the problem, not with picking a technology. I try to design around what someone needs to do and make the result easy to use. For document assistants, that includes showing where an answer came from so the reader can verify it.</p>
+      </section>
+      <section class="panel bio" aria-labelledby="learning-title">
+        <h2 id="learning-title">Currently learning</h2>
+        <p>I’m deepening my understanding of algorithms and data structures, backend architecture, and machine learning. I use small exercises to practice the fundamentals and larger applications to put them to work.</p>
+      </section>
+    </div>
     <section class="projects" aria-labelledby="projects-title">
       <h2 id="projects-title">Selected projects</h2>
       <div class="project-grid">
         <article class="panel project-card">
           <h3>Learn2Earn Agreement Assistant</h3>
           <p>An assistant for asking questions about Learn2Earn agreements. It retrieves excerpts from three PDFs, cites the relevant pages, and includes a repayment estimator.</p>
+          <p><strong>What I built:</strong> A fallback that shows the retrieved excerpts when a generated answer isn’t available.</p>
           <ul class="tech-tags" aria-label="Technologies">
             <li>Python</li>
             <li>FastAPI</li>
@@ -42,6 +79,7 @@
         <article class="panel project-card">
           <h3>Nigerian Law AI</h3>
           <p>A research tool for asking plain-language questions about a collection of Nigerian statutes, with cited excerpts and a search option that works without an LLM.</p>
+          <p><strong>What I built:</strong> Citation validation that checks references against the retrieved statutory text.</p>
           <ul class="tech-tags" aria-label="Technologies">
             <li>Python</li>
             <li>FastAPI</li>
@@ -53,6 +91,7 @@
         <article class="panel project-card">
           <h3>Chess Coach</h3>
           <p>A browser app for playing against local chess engines and reviewing games. A rule-based coach works locally, with optional Gemini explanations grounded in Stockfish analysis.</p>
+          <p><strong>What I built:</strong> A local coaching path that doesn’t require a Gemini key.</p>
           <ul class="tech-tags" aria-label="Technologies">
             <li>TypeScript</li>
             <li>React</li>
@@ -64,6 +103,7 @@
         <article class="panel project-card">
           <h3>AI Coding LMS</h3>
           <p>A browser-based platform for practicing Python through exercises, public tests, and static checks. AI feedback is planned, not implemented.</p>
+          <p><strong>What I built:</strong> An in-browser Python runner using Pyodide.</p>
           <ul class="tech-tags" aria-label="Technologies">
             <li>React</li>
             <li>TypeScript</li>
@@ -75,6 +115,7 @@
         <article class="panel project-card">
           <h3>Company Policy Q&A Assistant</h3>
           <p>A Q&A API for a fictional company’s policy documents. It cites exact sections and quotes, and declines to answer when the documents don’t provide enough information.</p>
+          <p><strong>What I built:</strong> A retrieval pipeline that matches questions to policy sections before generating a response.</p>
           <ul class="tech-tags" aria-label="Technologies">
             <li>Python</li>
             <li>FastAPI</li>
@@ -86,6 +127,7 @@
         <article class="panel project-card">
           <h3>GitHub Auto-Pusher</h3>
           <p>A Python tool that discovers local Git repositories and schedules commits and pushes. It defaults to dry run and checks staged changes for likely secrets.</p>
+          <p><strong>What I built:</strong> An optional file watcher for automating Git workflows as files change.</p>
           <ul class="tech-tags" aria-label="Technologies">
             <li>Python</li>
             <li>Git</li>
@@ -96,6 +138,7 @@
         <article class="panel project-card">
           <h3>PharmaHub</h3>
           <p>An online store for over-the-counter medicines, with a JavaScript storefront and a FastAPI backend that uses PostgreSQL.</p>
+          <p><strong>What I built:</strong> A storefront and backend that support orders and inventory.</p>
           <ul class="tech-tags" aria-label="Technologies">
             <li>JavaScript</li>
             <li>FastAPI</li>
@@ -106,6 +149,7 @@
         <article class="panel project-card">
           <h3>Loan Calculator CLI</h3>
           <p>A command-line tool for comparing loan offers and calculating amortisation schedules. It can model extra payments and save scenarios for later.</p>
+          <p><strong>What I built:</strong> An affordability calculator without third-party dependencies.</p>
           <ul class="tech-tags" aria-label="Technologies">
             <li>Python</li>
             <li>Standard library</li>
@@ -116,6 +160,7 @@
         <article class="panel project-card">
           <h3>Python practice</h3>
           <p>Small projects and exercises for practicing algorithms, command-line interfaces, and local data storage.</p>
+          <p><strong>What I practiced:</strong> Two-pointer and sliding-window problems, plus input validation and JSON storage in a contact book.</p>
           <ul class="tech-tags" aria-label="Technologies">
             <li>Python</li>
             <li>Algorithms</li>
@@ -130,6 +175,7 @@
         </article>
       </div>
     </section>
+    <a class="back-to-assistant" href="/">← Back to the assistant</a>
   </main>
   <!-- site-footer -->
 </body>

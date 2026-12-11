@@ -113,15 +113,23 @@ button:disabled { opacity: .6; cursor: progress; }
 .footer-nav { display: flex; flex-wrap: wrap; gap: 8px 16px; }
 .contact-title { margin-bottom: 8px; color: var(--ink); font-size: .95rem; }
 .social-links { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
-.social-links a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 10px; border: 1px solid var(--control); border-radius: 8px; color: var(--blue-strong); background: var(--paper); font-weight: 650; text-decoration: none; }
+.social-links a, .back-to-assistant { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 4px 8px; border: 1px solid var(--control); border-radius: 8px; color: var(--blue-strong); background: var(--paper); font-size: .8rem; font-weight: 650; text-decoration: none; }
 .social-links a:hover { background: var(--wash); text-decoration: underline; }
-.social-links svg { width: 16px; height: 16px; flex: none; }
+.social-links svg { width: 14px; height: 14px; flex: none; }
 .change-request { display: inline-flex; align-items: center; min-height: 44px; padding: 6px 12px; border-radius: 8px; color: var(--on-blue); background: var(--blue); font-weight: 700; text-decoration: none; }
 .change-request:hover { text-decoration: underline; }
 .about-page { padding-bottom: 14px; }
 .about-page .eyebrow { text-transform: uppercase; }
+.back-to-assistant { min-height: 44px; padding-inline: 12px; font-size: .9rem; }
+.back-to-assistant:hover { background: var(--wash); text-decoration: underline; }
+.intro .back-to-assistant { margin-bottom: 20px; }
+.about-page > .back-to-assistant { margin-top: 24px; }
 .bio, .project-card { padding: 20px; }
 .bio p { max-width: 76ch; margin-top: 8px; }
+.about-page > .bio + .bio, .about-approach { margin-top: 14px; }
+.about-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 14px; }
+.bio .about-columns { margin-top: 8px; }
+.about-columns h3 { margin-bottom: 6px; font-size: .95rem; }
 .projects { margin-top: 24px; }
 .project-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 14px; margin-top: 12px; }
 .project-card { display: flex; flex-direction: column; align-items: start; gap: 8px; }
@@ -141,4 +149,8 @@ button:disabled { opacity: .6; cursor: progress; }
   .sidebar { grid-template-columns: 1fr; }
   .panel-header, .starters, .messages, form, .guide { padding: 14px; }
   .brand { flex-wrap: wrap; font-size: .9rem; }
+}
+@media (max-width: 480px) {
+  .social-links { gap: 6px; }
+  .social-links a { flex-direction: column; justify-content: center; gap: 1px; min-height: 38px; padding: 3px 6px; font-size: .75rem; line-height: 1.2; }
 }
