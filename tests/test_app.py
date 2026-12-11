@@ -251,6 +251,9 @@ def test_home_and_sources(client):
     assert 'aria-describedby="unpaid-note"' in home
     assert 'href="mailto:ikpeosas@gmail.com?subject=Learn2Earn%20Assistant%20%E2%80%93%20change%20request&amp;body=Page%20or%20section%3A%0D%0A%0D%0AWhat%20should%20change%3F%0D%0A">Request a change</a>' in home
     assert 'aria-label="Contact and social links"' in home
+    assert '<link rel="stylesheet" href="/static/styles.css?v=' in home
+    assert '<script src="/static/chat.js?v=' in home
+    assert home.split('<ul class="social-links">', 1)[1].split("</ul>", 1)[0].count('<svg width="16" height="16"') == 4
     assert "WhatsApp +234 903 202 2318" in home
     for url in (
         "https://wa.me/2349032022318",
