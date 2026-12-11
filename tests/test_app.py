@@ -241,6 +241,74 @@ def test_estimator_counts_one_month_of_modular_support_when_months_are_blank():
     assert result.returncode == 0, result.stderr
 
 
+def test_chat_history_restores_latest_exchanges_and_citations():
+    node = which("node")
+    if not node:
+        pytest.skip("Node.js is required to run the chat script")
+    script = """
+    const assert = require('node:assert/strict');
+    const fs = require('node:fs');
+    const vm = require('node:vm');
+    const code = fs.readFileSync(process.argv[1], 'utf8');
+    const storage = new Map();
+    const sessionStorage = {getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value)};
+    const makeNode = () => ({
+      value: '', validity: {valid: true}, children: [], querySelectorAll: () => [], addEventListener() {},
+      setAttribute() {}, append(...nodes) { this.children.push(...nodes); },
+      replaceChildren(...nodes) { this.children = nodes; },
+    });
+    function openChat() {
+      const fields = new Map();
+      const document = {
+        createElement: makeNode, createTextNode: text => ({textContent: text}),
+        querySelector: id => {
+          if (!fields.has(id)) fields.set(id, makeNode());
+          return fields.get(id);
+        },
+      };
+      return vm.runInNewContext(code + '; ({rememberExchange, messages})',
+        {document, sessionStorage, fetch: () => new Promise(() => {})});
+    }
+    const firstPage = openChat();
+    for (let i = 0; i < 20; i++) firstPage.rememberExchange('Question ' + i, 'Reply');
+    firstPage.rememberExchange('When is it due?', {
+      answer: 'After the internship [1]', mode: 'generated', policy: 'Payment note',
+      sources: [{id: 1, title: 'Agreement', page: 12, snippet: 'Source text', url: '/documents/agreement#page=12'}],
+    });
+    const {messages} = openChat();
+    assert.equal(messages.children.length, 40);
+    assert.equal(messages.children[0].textContent, 'Question 1');
+    assert.equal(messages.children.at(-2).textContent, 'When is it due?');
+    const reply = messages.children.at(-1);
+    assert.equal(reply.children[1].textContent, 'Payment note');
+    assert.equal(reply.children[2].children[1].textContent, '[1]');
+    assert.equal(reply.children[3].children[0].children[2].href, '/documents/agreement#page=12');
+    """
+    result = run(
+        [node, "-e", script, str(Path(__file__).resolve().parents[1] / "static" / "chat.js")],
+        capture_output=True, text=True, check=False,
+    )
+    assert result.returncode == 0, result.stderr
+
+
+def test_about_page_lists_projects_and_shared_navigation(client):
+    response = client.get("/about")
+    assert response.status_code == 200
+    assert "text/html" in response.headers["content-type"]
+    assert "<h1>Osas Ikpe</h1>" in response.text
+    for repo in (
+        "learn2earn-agreement-rag", "Nigerian-Law-Ai", "chess_coach", "ai-coding-lms",
+        "company_policy_qa_assistant", "github_autopusher", "online-pharmacy", "loan_app",
+        "assessments", "algorithms", "python-task-manager", "python-contact-book",
+    ):
+        assert f'href="https://github.com/Hash-Noone/{repo}"' in response.text
+    assert 'class="brand-identity" href="/"' in response.text
+    assert 'id="theme-toggle"' in response.text
+    assert "Get in touch" in response.text
+    assert 'href="https://wa.me/2349032022318"' in response.text
+    assert client.get("/").text.count('href="/about"') == 2
+
+
 def test_home_and_sources(client):
     home = client.get("/").text
     assert "crossorigin=\"use-credentials\"" in home

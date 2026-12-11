@@ -6,6 +6,8 @@ const messages = document.querySelector("#messages");
 const starters = document.querySelector("#starters");
 const starterButtons = [...starters.querySelectorAll("button")];
 const quota = document.querySelector("#question-quota");
+const chatHistoryKey = "learn2earn-chat-history";
+const chatHistoryLimit = 20;
 let questionsRemaining;
 let resetTimer;
 let asking = false;
@@ -94,16 +96,54 @@ function showAnswer(bubble, data) {
   if (data.sources.length) bubble.append(sources);
 }
 
+function addExchange(text) {
+  const prompt = make("div", "bubble user", text);
+  const reply = make("article", "bubble assistant");
+  messages.append(prompt, reply);
+  return reply;
+}
+
+function renderReply(bubble, result) {
+  if (typeof result === "string") bubble.textContent = result;
+  else showAnswer(bubble, result);
+}
+
+function readChatHistory() {
+  try {
+    const exchanges = JSON.parse(sessionStorage.getItem(chatHistoryKey));
+    if (Array.isArray(exchanges)) return exchanges.slice(-chatHistoryLimit);
+  } catch {}
+  return [];
+}
+
+function restoreChat() {
+  for (const entry of readChatHistory()) {
+    if (typeof entry?.question !== "string") continue;
+    const result = entry.reply;
+    if (typeof result === "string" || (typeof result?.answer === "string" && Array.isArray(result.sources))) {
+      renderReply(addExchange(entry.question), result);
+    }
+  }
+  messages.scrollTop = messages.scrollHeight;
+}
+
+function rememberExchange(question, reply) {
+  try {
+    const entries = [...readChatHistory(), {question, reply}];
+    sessionStorage.setItem(chatHistoryKey, JSON.stringify(entries.slice(-chatHistoryLimit)));
+  } catch {}
+}
+
 async function ask(text) {
   if (send.disabled || text.length < 3) return;
   const selectedFilter = filter.value;
   question.value = "";
   setAsking(true);
-  const prompt = make("div", "bubble user", text);
-  const reply = make("article", "bubble assistant", "Searching the agreements…");
+  const reply = addExchange(text);
+  reply.textContent = "Searching the agreements…";
   reply.setAttribute("aria-busy", "true");
-  messages.append(prompt, reply);
   messages.scrollTop = messages.scrollHeight;
+  let result;
   try {
     const response = await fetch("/api/ask", {
       method: "POST",
@@ -112,16 +152,19 @@ async function ask(text) {
     });
     showQuota(response);
     if (response.status === 429) {
-      reply.textContent = (await response.json()).detail;
+      result = (await response.json()).detail;
       if (!question.value) question.value = text;
     } else {
       if (!response.ok) throw new Error("Request failed");
-      showAnswer(reply, await response.json());
+      result = await response.json();
     }
+    renderReply(reply, result);
   } catch {
-    reply.textContent = "The assistant couldn’t be reached. Please try again.";
+    result = "The assistant couldn’t be reached. Please try again.";
+    renderReply(reply, result);
     if (!question.value) question.value = text;
   } finally {
+    rememberExchange(text, result);
     reply.removeAttribute("aria-busy");
     setAsking(false);
     messages.scrollTop += reply.getBoundingClientRect().top - messages.getBoundingClientRect().top - 10;
@@ -141,6 +184,7 @@ form.addEventListener("submit", event => {
 for (const button of starterButtons) {
   button.addEventListener("click", () => ask(button.textContent));
 }
+restoreChat();
 refreshQuota();
 
 const modularSupport = document.querySelector("#modular-support");
