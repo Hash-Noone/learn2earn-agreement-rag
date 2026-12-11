@@ -241,6 +241,24 @@ def test_estimator_counts_one_month_of_modular_support_when_months_are_blank():
     assert result.returncode == 0, result.stderr
 
 
+def test_about_page_lists_projects_and_shared_navigation(client):
+    response = client.get("/about")
+    assert response.status_code == 200
+    assert "text/html" in response.headers["content-type"]
+    assert "<h1>Osas Ikpe</h1>" in response.text
+    for repo in (
+        "learn2earn-agreement-rag", "Nigerian-Law-Ai", "chess_coach", "ai-coding-lms",
+        "company_policy_qa_assistant", "github_autopusher", "online-pharmacy", "loan_app",
+        "assessments", "algorithms", "python-task-manager", "python-contact-book",
+    ):
+        assert f'href="https://github.com/Hash-Noone/{repo}"' in response.text
+    assert 'class="brand-identity" href="/"' in response.text
+    assert 'id="theme-toggle"' in response.text
+    assert "Get in touch" in response.text
+    assert 'href="https://wa.me/2349032022318"' in response.text
+    assert client.get("/").text.count('href="/about"') == 2
+
+
 def test_home_and_sources(client):
     home = client.get("/").text
     assert "crossorigin=\"use-credentials\"" in home

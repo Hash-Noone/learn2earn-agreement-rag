@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request, Response
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
@@ -240,9 +240,22 @@ async def generate(client: httpx.AsyncClient, question: str, passages: list[Pass
     return answer if all(1 <= number <= len(passages) for number in cited) else None
 
 
+def render_page(filename: str) -> HTMLResponse:
+    static = ROOT / "static"
+    page = (static / filename).read_text(encoding="utf-8")
+    for fragment in ("site-header", "site-footer"):
+        page = page.replace(f"  <!-- {fragment} -->", (static / f"{fragment}.html").read_text(encoding="utf-8").rstrip())
+    return HTMLResponse(page)
+
+
 @app.get("/", include_in_schema=False)
 def home():
-    return FileResponse(ROOT / "static" / "index.html")
+    return render_page("index.html")
+
+
+@app.get("/about", include_in_schema=False)
+def about():
+    return render_page("about.html")
 
 
 @app.get("/api/health")
