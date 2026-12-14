@@ -116,8 +116,6 @@ button:disabled { opacity: .6; cursor: progress; }
 .social-links a, .back-to-assistant { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 4px 8px; border: 1px solid var(--control); border-radius: 8px; color: var(--blue-strong); background: var(--paper); font-size: .8rem; font-weight: 650; text-decoration: none; }
 .social-links a:hover { background: var(--wash); text-decoration: underline; }
 .social-links svg { width: 14px; height: 14px; flex: none; }
-.change-request { display: inline-flex; align-items: center; min-height: 44px; padding: 6px 12px; border-radius: 8px; color: var(--on-blue); background: var(--blue); font-weight: 700; text-decoration: none; }
-.change-request:hover { text-decoration: underline; }
 .about-page { padding-bottom: 14px; }
 .about-page .eyebrow { text-transform: uppercase; }
 .back-to-assistant { min-height: 44px; padding-inline: 12px; font-size: .9rem; }
