@@ -323,7 +323,9 @@ def test_home_and_sources(client):
     assert 'for="modular-support modular-months stipend-cohort unpaid-months"' in home
     assert '<option value="njfp">NJFP — ₦0 counted</option>' in home
     assert 'aria-describedby="unpaid-note"' in home
-    assert 'href="mailto:ikpeosas@gmail.com?subject=Learn2Earn%20Assistant%20%E2%80%93%20change%20request&amp;body=Page%20or%20section%3A%0D%0A%0D%0AWhat%20should%20change%3F%0D%0A">Request a change</a>' in home
+    assert "Request a change" not in home
+    assert "Request changes" not in home
+    assert "app.devin.ai/sessions" not in home
     assert 'aria-label="Contact and social links"' in home
     assert '<link rel="stylesheet" href="/static/styles.css?v=' in home
     assert '<script src="/static/chat.js?v=' in home
